@@ -235,10 +235,20 @@ export type Sale = {
   /** Register that made the sale. Missing on sales from before numbered registers. */
   registerNo?: number;
   registerName?: string;
-  kioskStatus?: "new" | "done" | null;
+  /**
+   * Preparation flow. Kiosk orders start at "new"; register orders only when
+   * the owner sends them to the kitchen too. Null means nothing to prepare.
+   */
+  kioskStatus?: PrepStatus | null;
+  /** When the order reached its current preparation status. */
+  prepAt?: string;
+  /** Mobile the customer typed at the kiosk, E.164. Used for "order again". */
+  customerPhone?: string;
   /** Unguessable id for the public receipt page. Missing on sales from before SMS links. */
   publicToken?: string;
 };
+
+export type PrepStatus = "new" | "preparing" | "ready" | "done";
 
 export type Settings = BusinessSnapshot & {
   vatRate: number;
@@ -265,6 +275,12 @@ export type Settings = BusinessSnapshot & {
   kioskLock?: boolean;
   kioskSlides?: KioskSlide[];
   upsellRules?: UpsellRule[];
+  /** Register sales also go to the kitchen screen, not only kiosk orders. */
+  kitchenAll?: boolean;
+  /** Customers can order from their phone and pay at pickup. */
+  ordering?: boolean;
+  /** Secret part of the public order link. Empty until ordering is first turned on. */
+  orderToken?: string;
   /** Automatic promotions. Missing on registers that have not set any. */
   promos?: Promo[];
   /** Ordered top shelf. Missing means products still use their own shelf flag. */
@@ -459,6 +475,28 @@ export type Branch = {
   punches: TimePunch[];
   /** Store-credit notes. Older registers load this as an empty list. */
   credits: StoreCredit[];
+  /** Orders from the customer phone page. Older registers load this as an empty list. */
+  preorders?: PreOrder[];
+};
+
+export type PreOrderStatus = "new" | "accepted" | "ready" | "done" | "rejected";
+
+/** An order a customer placed from their phone, paid at pickup. */
+export type PreOrder = {
+  id: string;
+  /** Short number for the customer and the pickup board, 1-999. */
+  number: number;
+  createdAt: string;
+  name: string;
+  /** E.164 mobile. */
+  phone: string;
+  note: string;
+  /** "HH:MM" for a pickup time, empty for as soon as possible. */
+  pickupAt: string;
+  lines: SaleLine[];
+  total: number;
+  status: PreOrderStatus;
+  statusAt: string;
 };
 
 export type Role = "cashier" | "shift" | "manager";

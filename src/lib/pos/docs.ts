@@ -7,13 +7,14 @@ import { cleanGroups, cleanVariants } from "@/lib/pos/options";
 import { cloneSettings, codeForStore, demoExtras, demoKiosk, demoPhoto, demoShelf, emptyBranch } from "@/lib/pos/seed";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
 import { normalizePrintSettings } from "@/lib/pos/printer";
+import { cleanPreOrder, preorderCloudId, preorderSyncMark } from "@/lib/pos/preorder";
 import { cleanPromos } from "@/lib/pos/promo";
 import { saleCloudId } from "@/lib/pos/receipt-link";
 import { cleanPunch, punchSyncMark } from "@/lib/pos/timeclock";
 import { cleanEndpoint } from "@/lib/pos/terminal";
-import type { Branch, CashMove, ClubMember, DrawerOpen, Extra, Product, Sale, Settings, StaffUser, StockMove, StoreCredit, TimePunch, ZReport } from "@/lib/pos/types";
+import type { Branch, CashMove, ClubMember, DrawerOpen, Extra, PreOrder, Product, Sale, Settings, StaffUser, StockMove, StoreCredit, TimePunch, ZReport } from "@/lib/pos/types";
 
-export const DOC_KINDS = ["settings", "catalog", "staff", "sale", "move", "z", "drawer", "cash", "release", "device", "punch", "credit"] as const;
+export const DOC_KINDS = ["settings", "catalog", "staff", "sale", "move", "z", "drawer", "cash", "release", "device", "punch", "credit", "preorder"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -40,6 +41,7 @@ const KIND_RANK: Record<DocKind, number> = {
   device: 9,
   punch: 10,
   credit: 11,
+  preorder: 12,
 };
 
 export function isDocKind(value: string): value is DocKind {
@@ -112,6 +114,10 @@ function punchDoc(businessId: string, punch: TimePunch, updatedAt: string): Clou
   return { id: punchCloudId(businessId, punch.id), kind: "punch", businessId, updatedAt, deleted: false, doc: punch as unknown as Json };
 }
 
+export function preorderDoc(businessId: string, order: PreOrder, updatedAt: string): CloudDoc {
+  return { id: preorderCloudId(businessId, order.id), kind: "preorder", businessId, updatedAt, deleted: false, doc: order as unknown as Json };
+}
+
 function creditDoc(businessId: string, credit: StoreCredit, updatedAt: string): CloudDoc {
   return { id: creditCloudId(businessId, credit.id), kind: "credit", businessId, updatedAt, deleted: false, doc: credit as unknown as Json };
 }
@@ -135,11 +141,11 @@ export function snapshotDocs(stores: Branch[], staff: StaffUser[], updatedAt: st
 }
 
 function saleSyncMark(sale: Sale): string {
-  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.publicToken ?? ""}`;
+  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.prepAt ?? ""}:${sale.publicToken ?? ""}`;
 }
 
 export function changesToDocs(
-  before: { sales: Sale[]; stockMoves: StockMove[]; zReports: ZReport[]; drawerOpens: DrawerOpen[]; cashMoves?: CashMove[]; punches?: TimePunch[]; credits?: StoreCredit[] },
+  before: { sales: Sale[]; stockMoves: StockMove[]; zReports: ZReport[]; drawerOpens: DrawerOpen[]; cashMoves?: CashMove[]; punches?: TimePunch[]; credits?: StoreCredit[]; preorders?: PreOrder[] },
   after: Branch,
   partial: Partial<Branch>,
 ): CloudDoc[] {
@@ -198,6 +204,12 @@ export function changesToDocs(
     const prev = new Map((before.credits ?? []).map((credit) => [credit.id, creditSyncMark(credit)]));
     for (const credit of after.credits ?? []) {
       if (prev.get(credit.id) !== creditSyncMark(credit)) docs.push(creditDoc(after.id, credit, now));
+    }
+  }
+  if (partial.preorders) {
+    const prev = new Map((before.preorders ?? []).map((order) => [order.id, preorderSyncMark(order)]));
+    for (const order of after.preorders ?? []) {
+      if (prev.get(order.id) !== preorderSyncMark(order)) docs.push(preorderDoc(after.id, order, now));
     }
   }
   return docs;
@@ -437,6 +449,17 @@ export function applyDocs(input: {
       const current = branch.credits ?? [];
       const next = current.some((item) => item.id === credit.id) ? current.map((item) => (item.id === credit.id ? credit : item)) : [credit, ...current].slice(0, 2000);
       stores = stores.map((item) => (item.id === branch.id ? { ...item, credits: next } : item));
+      continue;
+    }
+    if (doc.kind === "preorder") {
+      const order = cleanPreOrder(doc.doc);
+      if (!order) continue;
+      const current = branch.preorders ?? [];
+      const known = current.find((item) => item.id === order.id);
+      // A later status wins; a stale copy from the cloud never moves an order back.
+      if (known && Date.parse(known.statusAt) > Date.parse(order.statusAt)) continue;
+      const next = known ? current.map((item) => (item.id === order.id ? order : item)) : [order, ...current].slice(0, 300);
+      stores = stores.map((item) => (item.id === branch.id ? { ...item, preorders: next } : item));
     }
   }
 

@@ -1019,6 +1019,20 @@ html[data-update-bar="1"] .safe-bottom {
   to { opacity: 1; transform: none; }
 }
 
+.board-pop {
+  animation: board-pop 900ms ease-in-out 3;
+}
+
+@keyframes board-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

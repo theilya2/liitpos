@@ -8,9 +8,11 @@ import { discountLabel, discountLinesOf } from "@/lib/pos/discount-line";
 import { outboxWithoutDropped, pruneDemoSeed } from "@/lib/pos/baseline";
 import { applyDocs, catalogDoc, changesToDocs, deviceDoc, mergeOutbox, settingsDoc, snapshotDocs, staffDoc, type CloudDoc } from "@/lib/pos/docs";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
+import { normalizeIsraeliMobile } from "@/lib/pos/phone";
 import { roundMoney } from "@/lib/pos/money";
 import { activeVariants, changeStock, cleanGroups, cleanVariants, demandOf, groupsFor, hasEnough, splitStockKey, stockOnHand } from "@/lib/pos/options";
 import { usableImage } from "@/lib/pos/image";
+import { cleanPreOrders } from "@/lib/pos/preorder";
 import { cleanPromos, priceCart } from "@/lib/pos/promo";
 import { cleanTopShelf } from "@/lib/pos/shelves";
 import { cleanSuppliers } from "@/lib/pos/suppliers";
@@ -32,7 +34,7 @@ import {
   kioskBranch,
   mainBranch,
 } from "@/lib/pos/seed";
-import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
+import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type PrepStatus, type PreOrderStatus, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
 import { canUseBusiness, isDemoMode } from "@/lib/pos/demo";
 import { readDeviceId } from "@/lib/pos/native";
 import { registerStamp, type RegisterClaim } from "@/lib/pos/register";
@@ -87,10 +89,14 @@ type PosState = BranchFields & {
     cardBrand?: string;
     lines?: CartLine[];
     channel?: "register" | "kiosk";
+    customerPhone?: string;
   }) => Sale | null;
   voidSale: (id: string) => void;
   refundSale: (input: { saleId: string; lines: RefundPick[]; tenders: TenderInput[] }) => Sale | null;
-  markKiosk: (id: string, status: "new" | "done") => void;
+  markKiosk: (id: string, status: PrepStatus) => void;
+  setPreOrderStatus: (id: string, status: PreOrderStatus) => void;
+  /** Puts a phone order on the register to be paid. False when the cart is not empty. */
+  chargePreOrder: (id: string) => boolean;
   upsertProduct: (product: Product) => void;
   addCategory: (name: string) => string | null;
   addSupplier: (name: string) => string | null;
@@ -181,6 +187,7 @@ function toBranch(state: BranchFields & { activeStoreId: string }): Branch {
     suppliers: state.suppliers ?? [],
     punches: state.punches ?? [],
     credits: state.credits ?? [],
+    preorders: state.preorders ?? [],
   };
 }
 
@@ -204,6 +211,7 @@ function fromBranch(branch: Branch): BranchFields {
     suppliers: branch.suppliers ?? [],
     punches: branch.punches ?? [],
     credits: branch.credits ?? [],
+    preorders: branch.preorders ?? [],
   };
 }
 
@@ -283,6 +291,7 @@ function normalizeBranch(branch: Branch): Branch {
     suppliers: cleanSuppliers(branch.suppliers),
     punches: cleanPunches(branch.punches),
     credits: cleanCredits(branch.credits),
+    preorders: cleanPreOrders(branch.preorders),
   };
 }
 
@@ -562,6 +571,7 @@ export const usePos = create<PosState>()(
         checkout: (input) => {
           const state = get();
           const channel = input.channel ?? "register";
+          const customerPhone = input.customerPhone ? (normalizeIsraeliMobile(input.customerPhone) ?? "") : "";
           const lines = input.lines ?? state.cart;
           if (isWeekLocked(state.lastGoodSync, state.appliedReleaseAt)) return null;
           if (!lines.length) return null;
@@ -633,7 +643,9 @@ export const usePos = create<PosState>()(
             cardLast4: card?.cardLast4 ?? "",
             cardBrand: card?.cardBrand ?? "",
             channel,
-            kioskStatus: channel === "kiosk" ? "new" : null,
+            kioskStatus: channel === "kiosk" || state.settings.kitchenAll === true ? "new" : null,
+            ...(channel === "kiosk" || state.settings.kitchenAll === true ? { prepAt: new Date().toISOString() } : {}),
+            ...(customerPhone ? { customerPhone } : {}),
             ...(registerStamp(state) ?? {}),
             publicToken: newReceiptToken(),
             business: {
@@ -822,9 +834,37 @@ export const usePos = create<PosState>()(
         },
 
         markKiosk: (id, status) => {
-          const sale = get().sales.find((item) => item.id === id && item.channel === "kiosk");
-          if (!sale) return;
-          commit({ sales: get().sales.map((item) => (item.id === id ? { ...item, kioskStatus: status } : item)) });
+          const sale = get().sales.find((item) => item.id === id && (item.channel === "kiosk" || item.kioskStatus));
+          if (!sale || sale.voided || sale.kioskStatus === status) return;
+          const prepAt = new Date().toISOString();
+          commit({ sales: get().sales.map((item) => (item.id === id ? { ...item, kioskStatus: status, prepAt } : item)) });
+        },
+
+        setPreOrderStatus: (id, status) => {
+          const current = get().preorders ?? [];
+          const order = current.find((item) => item.id === id);
+          if (!order || order.status === status) return;
+          const statusAt = new Date().toISOString();
+          commit({ preorders: current.map((item) => (item.id === id ? { ...item, status, statusAt } : item)) });
+        },
+
+        chargePreOrder: (id) => {
+          const state = get();
+          const order = (state.preorders ?? []).find((item) => item.id === id);
+          if (!order || state.cart.length) return false;
+          const cart: CartLine[] = order.lines.map((line) => ({
+            key: `pre_${crypto.randomUUID()}`,
+            productId: line.productId,
+            variantId: line.variantId ?? null,
+            sku: line.sku ?? "",
+            name: line.name,
+            unitPrice: line.unitPrice,
+            qty: line.qty,
+            modifiers: line.modifiers ?? [],
+          }));
+          const statusAt = new Date().toISOString();
+          commit({ cart, preorders: (state.preorders ?? []).map((item) => (item.id === id ? { ...item, status: "done" as const, statusAt } : item)) });
+          return true;
         },
 
         saveMember: (member) => {
