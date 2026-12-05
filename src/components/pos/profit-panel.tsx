@@ -36,12 +36,12 @@ export function ProfitPanel() {
   const [happy, setHappy] = useState<Product | null>(null);
   useEffect(() => setTarget(readTarget()), []);
 
-  const now = Date.now();
+  const [now] = useState(() => Date.now());
   const { rows, missingCost } = useMemo(
     () => marginRows(sales, products, now, days),
-    [sales, products, days],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
-  const slow = useMemo(() => slowMovers(sales, products, now, 14), [sales, products]); // eslint-disable-line react-hooks/exhaustive-deps
+    [sales, products, now, days],
+  );
+  const slow = useMemo(() => slowMovers(sales, products, now, 14), [sales, products, now]);
   const byId = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const revenue = roundMoney(rows.reduce((sum, row) => sum + row.revenue, 0));
   const profit = roundMoney(rows.reduce((sum, row) => sum + row.profit, 0));

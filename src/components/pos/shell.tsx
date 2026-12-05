@@ -156,7 +156,7 @@ export function PosFrame({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (pathname.startsWith("/r/") || pathname.startsWith("/c/")) {
+  if (pathname.startsWith("/r/") || pathname.startsWith("/c/") || pathname.startsWith("/o/")) {
     return <div className="public-sheet scroll-pane bg-paper text-ink">{children}</div>;
   }
 

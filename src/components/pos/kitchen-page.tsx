@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MonitorPlay, Undo2 } from "lucide-react";
+import { PreOrderInbox } from "@/components/pos/preorder-inbox";
+import { useOpenPreOrders } from "@/components/pos/use-preorders";
 import { PageHeader } from "@/components/pos/shell";
 import {
   kitchenQueue,
@@ -65,6 +67,21 @@ export function KitchenPage() {
     (sale) => sale.kioskStatus === "new" || sale.kioskStatus === "preparing",
   );
   const ready = queue.filter((sale) => sale.kioskStatus === "ready");
+  const phoneOrders = useOpenPreOrders();
+  const phoneNew = phoneOrders
+    .filter((order) => order.status === "new")
+    .map((order) => order.id)
+    .join(",");
+  const heard = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      heard.current !== null &&
+      phoneNew &&
+      phoneNew.split(",").some((id) => !heard.current?.split(",").includes(id))
+    )
+      chime();
+    heard.current = phoneNew;
+  }, [phoneNew]);
 
   return (
     <div className="scroll-pane page-sheet min-h-0 flex-1">
@@ -84,7 +101,8 @@ export function KitchenPage() {
         </Link>
       </div>
       <div className="space-y-4 px-3 pb-6">
-        {waiting.length === 0 && ready.length === 0 ? (
+        <PreOrderInbox />
+        {waiting.length === 0 && ready.length === 0 && phoneOrders.length === 0 ? (
           <p className="rounded-2xl bg-surface p-8 text-center text-sm text-muted ring-1 ring-line">
             אין הזמנות פתוחות. הזמנה חדשה תופיע כאן עם צפצוף.
           </p>

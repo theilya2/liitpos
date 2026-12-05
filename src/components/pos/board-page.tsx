@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { companyLogo } from "@/lib/pos/kiosk";
-import { pickupBoard } from "@/lib/pos/orders";
+import { pickupBoard, READY_LINGER_MS } from "@/lib/pos/orders";
+import { preorderLabel } from "@/lib/pos/preorder";
 import { usePos } from "@/lib/pos/store";
 import { ExitGate } from "@/components/pos/kiosk-page";
 
@@ -13,9 +14,30 @@ export function BoardPage() {
   const navigate = useNavigate();
   const [now, setNow] = useState(() => Date.now());
   const [exitOpen, setExitOpen] = useState(false);
-  const board = useMemo(() => pickupBoard(sales, now), [sales, now]);
-  const [fresh, setFresh] = useState<Set<number>>(new Set());
-  const known = useRef<Set<number> | null>(null);
+  const preorders = usePos((state) => state.preorders);
+  const board = useMemo(() => {
+    const base = pickupBoard(sales, now);
+    const phone = (preorders ?? []).filter(
+      (order) => Date.parse(order.createdAt) > now - 18 * 3_600_000,
+    );
+    return {
+      preparing: [
+        ...base.preparing.map(String),
+        ...phone.filter((order) => order.status === "accepted").map(preorderLabel),
+      ],
+      ready: [
+        ...base.ready.map(String),
+        ...phone
+          .filter(
+            (order) =>
+              order.status === "ready" && now - Date.parse(order.statusAt) <= READY_LINGER_MS,
+          )
+          .map(preorderLabel),
+      ],
+    };
+  }, [sales, preorders, now]);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const known = useRef<Set<string> | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 10_000);
@@ -79,9 +101,9 @@ function Column({
   fresh,
 }: {
   title: string;
-  numbers: number[];
+  numbers: string[];
   tone: "wait" | "ready";
-  fresh: Set<number>;
+  fresh: Set<string>;
 }) {
   return (
     <section

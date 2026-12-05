@@ -12,6 +12,7 @@ import { normalizeIsraeliMobile } from "@/lib/pos/phone";
 import { roundMoney } from "@/lib/pos/money";
 import { activeVariants, changeStock, cleanGroups, cleanVariants, demandOf, groupsFor, hasEnough, splitStockKey, stockOnHand } from "@/lib/pos/options";
 import { usableImage } from "@/lib/pos/image";
+import { cleanPreOrders } from "@/lib/pos/preorder";
 import { cleanPromos, priceCart } from "@/lib/pos/promo";
 import { cleanTopShelf } from "@/lib/pos/shelves";
 import { cleanSuppliers } from "@/lib/pos/suppliers";
@@ -33,7 +34,7 @@ import {
   kioskBranch,
   mainBranch,
 } from "@/lib/pos/seed";
-import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type PrepStatus, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
+import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type PrepStatus, type PreOrderStatus, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
 import { canUseBusiness, isDemoMode } from "@/lib/pos/demo";
 import { readDeviceId } from "@/lib/pos/native";
 import { registerStamp, type RegisterClaim } from "@/lib/pos/register";
@@ -93,6 +94,9 @@ type PosState = BranchFields & {
   voidSale: (id: string) => void;
   refundSale: (input: { saleId: string; lines: RefundPick[]; tenders: TenderInput[] }) => Sale | null;
   markKiosk: (id: string, status: PrepStatus) => void;
+  setPreOrderStatus: (id: string, status: PreOrderStatus) => void;
+  /** Puts a phone order on the register to be paid. False when the cart is not empty. */
+  chargePreOrder: (id: string) => boolean;
   upsertProduct: (product: Product) => void;
   addCategory: (name: string) => string | null;
   addSupplier: (name: string) => string | null;
@@ -183,6 +187,7 @@ function toBranch(state: BranchFields & { activeStoreId: string }): Branch {
     suppliers: state.suppliers ?? [],
     punches: state.punches ?? [],
     credits: state.credits ?? [],
+    preorders: state.preorders ?? [],
   };
 }
 
@@ -206,6 +211,7 @@ function fromBranch(branch: Branch): BranchFields {
     suppliers: branch.suppliers ?? [],
     punches: branch.punches ?? [],
     credits: branch.credits ?? [],
+    preorders: branch.preorders ?? [],
   };
 }
 
@@ -285,6 +291,7 @@ function normalizeBranch(branch: Branch): Branch {
     suppliers: cleanSuppliers(branch.suppliers),
     punches: cleanPunches(branch.punches),
     credits: cleanCredits(branch.credits),
+    preorders: cleanPreOrders(branch.preorders),
   };
 }
 
@@ -831,6 +838,33 @@ export const usePos = create<PosState>()(
           if (!sale || sale.voided || sale.kioskStatus === status) return;
           const prepAt = new Date().toISOString();
           commit({ sales: get().sales.map((item) => (item.id === id ? { ...item, kioskStatus: status, prepAt } : item)) });
+        },
+
+        setPreOrderStatus: (id, status) => {
+          const current = get().preorders ?? [];
+          const order = current.find((item) => item.id === id);
+          if (!order || order.status === status) return;
+          const statusAt = new Date().toISOString();
+          commit({ preorders: current.map((item) => (item.id === id ? { ...item, status, statusAt } : item)) });
+        },
+
+        chargePreOrder: (id) => {
+          const state = get();
+          const order = (state.preorders ?? []).find((item) => item.id === id);
+          if (!order || state.cart.length) return false;
+          const cart: CartLine[] = order.lines.map((line) => ({
+            key: `pre_${crypto.randomUUID()}`,
+            productId: line.productId,
+            variantId: line.variantId ?? null,
+            sku: line.sku ?? "",
+            name: line.name,
+            unitPrice: line.unitPrice,
+            qty: line.qty,
+            modifiers: line.modifiers ?? [],
+          }));
+          const statusAt = new Date().toISOString();
+          commit({ cart, preorders: (state.preorders ?? []).map((item) => (item.id === id ? { ...item, status: "done" as const, statusAt } : item)) });
+          return true;
         },
 
         saveMember: (member) => {

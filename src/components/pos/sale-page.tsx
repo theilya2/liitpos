@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Banknote, Calculator, CreditCard, IdCard, Minus, Pause, Plus, Printer, Search, Smartphone, Ticket, Trash2, Wallet, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useOpenPreOrders } from "@/components/pos/use-preorders";
 import { CashSheet } from "@/components/pos/cash-sheet";
 import { Numpad } from "@/components/pos/numpad";
 import { OptionSheet } from "@/components/pos/option-sheet";
@@ -919,6 +921,8 @@ export function SalePage() {
   const activeCat = shelfCat !== "all" && shelfCategories.some((category) => category.id === shelfCat) ? shelfCat : "all";
   const shelfProducts = activeCat === "all" ? upper : upper.filter((product) => product.categoryId === activeCat);
   const livePromos = promos.filter((promo) => promoOpen(promo, new Date()));
+  const phoneOrders = useOpenPreOrders();
+  const phoneNew = phoneOrders.filter((order) => order.status === "new").length;
   const incoming = useMemo(
     () => sales.filter((sale) => sale.channel === "kiosk" && sale.kioskStatus === "new" && !sale.voided).slice(0, 3),
     [sales],
@@ -1230,6 +1234,12 @@ export function SalePage() {
           </button>
         </div>
         {note ? <p className="shrink-0 truncate px-2 pt-1 text-xs text-muted">{note}</p> : null}
+        {phoneOrders.length > 0 ? (
+          <Link to="/kitchen" className="mx-2 mt-2 flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-pine-soft text-sm font-semibold text-pine">
+            <Smartphone className="size-4" />
+            {phoneNew ? `${phoneNew} הזמנות חדשות מהנייד` : `${phoneOrders.length} הזמנות מהנייד פתוחות`}
+          </Link>
+        ) : null}
         {incoming.length > 0 ? (
           <div className="flex shrink-0 gap-2 overflow-x-auto px-2 pt-2">
             {incoming.map((sale) => (
