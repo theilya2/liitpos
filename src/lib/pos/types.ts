@@ -235,10 +235,20 @@ export type Sale = {
   /** Register that made the sale. Missing on sales from before numbered registers. */
   registerNo?: number;
   registerName?: string;
-  kioskStatus?: "new" | "done" | null;
+  /**
+   * Preparation flow. Kiosk orders start at "new"; register orders only when
+   * the owner sends them to the kitchen too. Null means nothing to prepare.
+   */
+  kioskStatus?: PrepStatus | null;
+  /** When the order reached its current preparation status. */
+  prepAt?: string;
+  /** Mobile the customer typed at the kiosk, E.164. Used for "order again". */
+  customerPhone?: string;
   /** Unguessable id for the public receipt page. Missing on sales from before SMS links. */
   publicToken?: string;
 };
+
+export type PrepStatus = "new" | "preparing" | "ready" | "done";
 
 export type Settings = BusinessSnapshot & {
   vatRate: number;
@@ -265,6 +275,8 @@ export type Settings = BusinessSnapshot & {
   kioskLock?: boolean;
   kioskSlides?: KioskSlide[];
   upsellRules?: UpsellRule[];
+  /** Register sales also go to the kitchen screen, not only kiosk orders. */
+  kitchenAll?: boolean;
   /** Automatic promotions. Missing on registers that have not set any. */
   promos?: Promo[];
   /** Ordered top shelf. Missing means products still use their own shelf flag. */

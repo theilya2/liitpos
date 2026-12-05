@@ -17,6 +17,8 @@ export function ManagePage() {
   const switchStore = usePos((state) => state.switchStore);
   const addStore = usePos((state) => state.addStore);
   const saveStaff = usePos((state) => state.saveStaff);
+  const updateSettings = usePos((state) => state.updateSettings);
+  const kitchenAll = usePos((state) => state.settings.kitchenAll === true);
   const [storeName, setStoreName] = useState("");
   const [storeAddress, setStoreAddress] = useState("");
   const [storeTax, setStoreTax] = useState("");
@@ -95,6 +97,22 @@ export function ManagePage() {
           <Link to="/kiosk" className="col-span-2 flex h-14 items-center justify-center rounded-2xl bg-pine font-semibold text-pine-ink">
             פתיחת קיוסק ללקוחות
           </Link>
+          <Link to="/kitchen" className="flex h-14 items-center justify-center rounded-2xl bg-surface font-medium ring-1 ring-line">
+            מסך מטבח
+          </Link>
+          <Link to="/board" className="flex h-14 items-center justify-center rounded-2xl bg-surface font-medium ring-1 ring-line">
+            מסך הזמנות ללקוחות
+          </Link>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={kitchenAll}
+            onClick={() => updateSettings({ kitchenAll: !kitchenAll })}
+            className={`col-span-2 min-h-12 rounded-xl px-3 py-2 text-sm font-medium text-pretty leading-snug ${kitchenAll ? "bg-pine-soft text-pine" : "bg-paper ring-1 ring-line"}`}
+          >
+            {kitchenAll ? "גם הזמנות מהקופה נשלחות למטבח" : "רק הזמנות מהקיוסק נשלחות למטבח"}
+            <span className="mt-1 block text-xs font-normal">לחיצה מחליפה. מתאים לבית קפה שמכין גם הזמנות דלפק.</span>
+          </button>
         </section>
         <ShelfAdmin />
         <KioskAdmin />

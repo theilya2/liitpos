@@ -38,7 +38,7 @@ function clamp(value: number | undefined, fallback: number, min: number, max: nu
   return Math.min(max, Math.max(min, Math.round(next)));
 }
 
-export function normalizeKioskSettings(raw: object | null | undefined): Pick<Settings, "kioskIdleSec" | "kioskWarnSec" | "kioskLock" | "kioskSlides" | "upsellRules"> {
+export function normalizeKioskSettings(raw: object | null | undefined): Pick<Settings, "kioskIdleSec" | "kioskWarnSec" | "kioskLock" | "kioskSlides" | "upsellRules" | "kitchenAll"> {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const timing = kioskTiming({
     kioskIdleSec: numberOrUndefined(source.kioskIdleSec),
@@ -51,6 +51,7 @@ export function normalizeKioskSettings(raw: object | null | undefined): Pick<Set
     kioskLock: timing.lock,
     kioskSlides: slidesOf(source.kioskSlides),
     upsellRules: rulesOf(source.upsellRules),
+    kitchenAll: source.kitchenAll === true,
   };
 }
 

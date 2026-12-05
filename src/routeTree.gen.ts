@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as BoardRouteImport } from './routes/board'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as KioskRouteImport } from './routes/kiosk'
+import { Route as KitchenRouteImport } from './routes/kitchen'
 import { Route as ManageRouteImport } from './routes/manage'
 import { Route as ProductsRouteImport } from './routes/products'
 import { Route as ReceiptsRouteImport } from './routes/receipts'
@@ -39,6 +41,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BoardRoute = BoardRouteImport.update({
+  id: '/board',
+  path: '/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InventoryRoute = InventoryRouteImport.update({
   id: '/inventory',
   path: '/inventory',
@@ -47,6 +54,11 @@ const InventoryRoute = InventoryRouteImport.update({
 const KioskRoute = KioskRouteImport.update({
   id: '/kiosk',
   path: '/kiosk',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const KitchenRoute = KitchenRouteImport.update({
+  id: '/kitchen',
+  path: '/kitchen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManageRoute = ManageRouteImport.update({
@@ -128,8 +140,10 @@ const ApiPosActivationRequestRoute = ApiPosActivationRequestRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/board': typeof BoardRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
+  '/kitchen': typeof KitchenRoute
   '/manage': typeof ManageRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
@@ -149,8 +163,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/board': typeof BoardRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
+  '/kitchen': typeof KitchenRoute
   '/manage': typeof ManageRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
@@ -171,8 +187,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/board': typeof BoardRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
+  '/kitchen': typeof KitchenRoute
   '/manage': typeof ManageRoute
   '/products': typeof ProductsRoute
   '/receipts': typeof ReceiptsRoute
@@ -194,8 +212,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/admin'
+    | '/board'
     | '/inventory'
     | '/kiosk'
+    | '/kitchen'
     | '/manage'
     | '/products'
     | '/receipts'
@@ -215,8 +235,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/board'
     | '/inventory'
     | '/kiosk'
+    | '/kitchen'
     | '/manage'
     | '/products'
     | '/receipts'
@@ -236,8 +258,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/admin'
+    | '/board'
     | '/inventory'
     | '/kiosk'
+    | '/kitchen'
     | '/manage'
     | '/products'
     | '/receipts'
@@ -258,8 +282,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
+  BoardRoute: typeof BoardRoute
   InventoryRoute: typeof InventoryRoute
   KioskRoute: typeof KioskRoute
+  KitchenRoute: typeof KitchenRoute
   ManageRoute: typeof ManageRoute
   ProductsRoute: typeof ProductsRoute
   ReceiptsRoute: typeof ReceiptsRoute
@@ -293,6 +319,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/board': {
+      id: '/board'
+      path: '/board'
+      fullPath: '/board'
+      preLoaderRoute: typeof BoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/inventory': {
       id: '/inventory'
       path: '/inventory'
@@ -305,6 +338,13 @@ declare module '@tanstack/react-router' {
       path: '/kiosk'
       fullPath: '/kiosk'
       preLoaderRoute: typeof KioskRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/kitchen': {
+      id: '/kitchen'
+      path: '/kitchen'
+      fullPath: '/kitchen'
+      preLoaderRoute: typeof KitchenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manage': {
@@ -418,8 +458,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
+  BoardRoute: BoardRoute,
   InventoryRoute: InventoryRoute,
   KioskRoute: KioskRoute,
+  KitchenRoute: KitchenRoute,
   ManageRoute: ManageRoute,
   ProductsRoute: ProductsRoute,
   ReceiptsRoute: ReceiptsRoute,

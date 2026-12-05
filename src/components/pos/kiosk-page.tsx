@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { RotateCcw, X } from "lucide-react";
 import { OptionSheet } from "@/components/pos/option-sheet";
 import { PayRing } from "@/components/pos/pay-ring";
 import { pushToast } from "@/components/pos/toasts";
@@ -13,9 +13,11 @@ import { hasEnough, needsPicker, shelfPrice } from "@/lib/pos/options";
 import { pricedOrPlain } from "@/lib/pos/promo";
 import { setCustomerPhase } from "@/lib/pos/customer-display";
 import { confirmReceipt } from "@/lib/pos/receipt-io";
+import { lastOrderFor, reorderLines } from "@/lib/pos/orders";
+import { matchClubMember, normalizeIsraeliMobile } from "@/lib/pos/phone";
 import { usePos } from "@/lib/pos/store";
 import { chargeTerminal, deviceLabel, paymentPlan, terminalOrigin } from "@/lib/pos/terminal";
-import type { CartLine, Product, TenderMethod, TerminalKind } from "@/lib/pos/types";
+import type { CartLine, Product, Sale, TenderMethod, TerminalKind } from "@/lib/pos/types";
 
 type Pick = Product;
 
@@ -35,6 +37,8 @@ export function KioskPage() {
   const [attractLeave, setAttractLeave] = useState(false);
   const [review, setReview] = useState(false);
   const [warnLeft, setWarnLeft] = useState<number | null>(null);
+  const [phone, setPhone] = useState("");
+  const [returning, setReturning] = useState(false);
   const sales = usePos((state) => state.sales);
   const staff = usePos((state) => state.staff);
   const activeStoreId = usePos((state) => state.activeStoreId);
@@ -87,6 +91,8 @@ export function KioskPage() {
       setPay(false);
       setReview(false);
       setDone(null);
+      setPhone("");
+      setReturning(false);
       setAttract(true);
       setWarnLeft(null);
       return;
@@ -106,8 +112,12 @@ export function KioskPage() {
       <header className="relative z-40 flex shrink-0 items-center gap-3 border-b border-line bg-surface px-4 py-3 pe-28">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-semibold">{settings.businessName}</h1>
-          <p className="text-sm text-muted">הזמנה עצמית · מחירים כוללים מע״מ</p>
+          <p className="truncate text-sm text-muted">הזמנה עצמית · מחירים כוללים מע״מ</p>
         </div>
+        <button type="button" onClick={() => setReturning(true)} aria-label="הזמנה חוזרת" className="flex min-h-12 min-w-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-pine-soft px-3 text-sm font-semibold text-pine">
+          <RotateCcw className="size-4" />
+          <span className="hidden sm:inline">הזמנה חוזרת</span>
+        </button>
         {timing.lock ? null : (
           <button type="button" onClick={() => setExitOpen(true)} className="h-12 rounded-xl px-3 text-sm text-muted">
             יציאה
@@ -252,6 +262,20 @@ export function KioskPage() {
           </button>
         </Sheet>
       ) : null}
+      {returning ? (
+        <ReturningSheet
+          initial={phone}
+          sales={sales}
+          onClose={() => setReturning(false)}
+          onUse={(typed, lines, skipped) => {
+            setPhone(typed);
+            if (lines.length) setCart((current) => [...current, ...lines]);
+            if (skipped.length) pushToast(`לא זמין היום: ${skipped.join(", ")}`);
+            setReturning(false);
+          }}
+          products={products}
+        />
+      ) : null}
       {pick ? (
         <OptionSheet
           product={pick}
@@ -268,8 +292,11 @@ export function KioskPage() {
           total={totals.total}
           lines={cart}
           nextReceipt={nextReceipt}
+          phone={phone}
+          onPhone={setPhone}
           onClose={() => setPay(false)}
           onPaid={(number) => {
+            setPhone("");
             setCart([]);
             setPay(false);
             setReview(false);
@@ -334,15 +361,16 @@ function ThanksScreen({ number, onDone }: { number: number; onDone: () => void }
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
-    const timer = window.setTimeout(() => done.current(), 4000);
+    const timer = window.setTimeout(() => done.current(), 6000);
     return () => window.clearTimeout(timer);
   }, []);
   return (
     <button type="button" onClick={onDone} className="kiosk-thanks absolute inset-0 z-40 flex flex-col items-center justify-center bg-paper text-center">
       <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#12b886] text-4xl text-white">✓</span>
       <h2 className="mt-4 text-4xl font-semibold">תודה</h2>
-      <p className="mt-2 text-lg">הזמנה {number}</p>
-      <p className="mt-2 text-sm text-muted">חוזרים למסך הפתיחה</p>
+      <p className="mt-4 text-lg text-muted">מספר ההזמנה שלכם</p>
+      <p className="text-7xl font-bold tabular-nums">{number}</p>
+      <p className="mt-3 text-base">נקרא לכם כשהיא מוכנה</p>
     </button>
   );
 }
@@ -351,6 +379,8 @@ function KioskPay({
   total,
   lines,
   nextReceipt,
+  phone,
+  onPhone,
   onClose,
   onPaid,
   checkout,
@@ -358,6 +388,8 @@ function KioskPay({
   total: number;
   lines: CartLine[];
   nextReceipt: number;
+  phone: string;
+  onPhone: (value: string) => void;
   onClose: () => void;
   onPaid: (number: number) => void;
   checkout: ReturnType<typeof usePos.getState>["checkout"];
@@ -377,6 +409,8 @@ function KioskPay({
     setCustomerPhase({ mode: "pay", status, ring });
   }, [message, phase]);
   const plan = paymentPlan(due, payments);
+  const validPhone = phone.trim() ? normalizeIsraeliMobile(phone) : null;
+  const phoneBad = Boolean(phone.trim()) && !validPhone;
   const endpoint = terminal === "android" ? settings.androidTerminal : settings.pinpad;
   const ready = Boolean(terminalOrigin(endpoint));
 
@@ -415,6 +449,7 @@ function KioskPay({
       cardBrand: result.brand,
       lines,
       channel: "kiosk",
+      customerPhone: validPhone ?? undefined,
     });
     if (!sale) {
       setPhase("fail");
@@ -429,6 +464,20 @@ function KioskPay({
   return (
     <Sheet title="תשלום" onClose={onClose}>
       <p key={shake} className={`text-center text-3xl font-semibold tabular-nums ${shake ? "shake-flash rounded-2xl" : ""}`}>{formatILS(due)}</p>
+      <label className="mt-4 block">
+        <span className="text-sm text-muted">טלפון נייד (לא חובה) · כדי להזמין שוב בלחיצה בפעם הבאה</span>
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="off"
+          dir="ltr"
+          value={phone}
+          onChange={(event) => onPhone(event.target.value.replace(/[^\d+\- ]/g, "").slice(0, 16))}
+          placeholder="050-0000000"
+          className={`mt-1 h-14 w-full rounded-2xl bg-paper px-4 text-center text-lg tabular-nums ring-1 ${phoneBad ? "ring-copper" : "ring-line"}`}
+        />
+        {phoneBad ? <span className="mt-1 block text-xs text-copper">המספר לא נראה כמו נייד. אפשר לתקן או להשאיר ריק.</span> : null}
+      </label>
       <div className="mt-4 grid grid-cols-3 gap-2">
         {(
           [
@@ -446,7 +495,7 @@ function KioskPay({
         <button
           type="button"
           onClick={() => {
-            const sale = checkout({ method: "cash", tendered: due, lines, channel: "kiosk" });
+            const sale = checkout({ method: "cash", tendered: due, lines, channel: "kiosk", customerPhone: validPhone ?? undefined });
             if (!sale) {
               setMessage("אי אפשר לסגור את ההזמנה. בדקו מלאי או נעילת שבוע.");
               setShake((value) => value + 1);
@@ -457,7 +506,8 @@ function KioskPay({
             setCustomerPhase({ mode: "thanks", saleId: sale.id });
             onPaid(sale.number);
           }}
-          className="mt-4 h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink"
+          disabled={phoneBad}
+          className="mt-4 h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40"
         >
           אישור ותשלום בדלפק
         </button>
@@ -481,7 +531,7 @@ function KioskPay({
           </div>
           {plan.count > 1 ? <p className="text-xs text-muted">ראשון {formatILS(plan.first)} ואז {formatILS(plan.rest)}</p> : null}
           {phase === "wait" || phase === "ok" || phase === "fail" ? <PayRing phase={phase === "ok" ? "ok" : phase === "fail" ? "fail" : "wait"} /> : null}
-          <button type="button" disabled={!ready || phase === "wait" || phase === "ok"} onClick={() => void send()} className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
+          <button type="button" disabled={!ready || phoneBad || phase === "wait" || phase === "ok"} onClick={() => void send()} className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
             {phase === "wait" ? "ממתינים למסוף…" : phase === "ok" ? "אושר" : ready ? "שליחה למסוף" : "המסוף לא הוגדר"}
           </button>
         </div>
@@ -491,7 +541,7 @@ function KioskPay({
   );
 }
 
-function ExitGate({
+export function ExitGate({
   lock,
   accept,
   onClose,
@@ -542,6 +592,89 @@ function ExitGate({
           </button>
         ))}
       </div>
+    </Sheet>
+  );
+}
+
+function ReturningSheet({
+  initial,
+  sales,
+  products,
+  onClose,
+  onUse,
+}: {
+  initial: string;
+  sales: Sale[];
+  products: Product[];
+  onClose: () => void;
+  onUse: (phone: string, lines: CartLine[], skipped: string[]) => void;
+}) {
+  const members = usePos((state) => state.members);
+  const [typed, setTyped] = useState(initial);
+  const [looked, setLooked] = useState(false);
+  const e164 = normalizeIsraeliMobile(typed);
+  const last = looked && e164 ? lastOrderFor(sales, e164) : null;
+  const member = looked && e164 ? matchClubMember(members ?? [], e164) : null;
+  const again = last ? reorderLines(last, products) : null;
+
+  return (
+    <Sheet title="הזמנה חוזרת" onClose={onClose}>
+      <p className="text-sm text-muted">מקלידים את הנייד שמסרתם בהזמנה הקודמת.</p>
+      <form
+        className="mt-3 flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setLooked(true);
+        }}
+      >
+        <input
+          type="tel"
+          inputMode="numeric"
+          autoComplete="off"
+          autoFocus
+          dir="ltr"
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value.replace(/[^\d+\- ]/g, "").slice(0, 16));
+            setLooked(false);
+          }}
+          placeholder="050-0000000"
+          aria-label="טלפון נייד"
+          className="h-14 min-w-0 flex-1 rounded-2xl bg-paper px-4 text-center text-lg tabular-nums ring-1 ring-line"
+        />
+        <button type="submit" disabled={!e164} className="h-14 shrink-0 rounded-2xl bg-pine px-5 font-semibold text-pine-ink disabled:opacity-40">
+          חיפוש
+        </button>
+      </form>
+      {looked && e164 ? (
+        <div className="mt-4">
+          <p className="text-lg font-semibold">{member ? `שלום ${member.firstName}!` : "שלום!"}</p>
+          {last && again ? (
+            <>
+              <p className="mt-1 text-sm text-muted">ההזמנה האחרונה שלכם</p>
+              <ul className="mt-2 space-y-1 rounded-2xl bg-paper p-3 text-sm ring-1 ring-line">
+                {last.lines.map((line, index) => (
+                  <li key={index} className={again.skipped.includes(line.name) ? "text-muted line-through" : ""}>
+                    {line.name} × {line.qty}
+                  </li>
+                ))}
+              </ul>
+              {again.lines.length ? (
+                <button type="button" onClick={() => onUse(typed, again.lines, again.skipped)} className="mt-3 h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink">
+                  להזמין שוב
+                </button>
+              ) : (
+                <p className="mt-3 text-sm text-copper">הפריטים מההזמנה הקודמת לא זמינים היום.</p>
+              )}
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-muted">לא מצאנו הזמנה קודמת עם המספר הזה.</p>
+          )}
+          <button type="button" onClick={() => onUse(typed, [], [])} className="mt-2 h-12 w-full rounded-2xl bg-paper text-sm ring-1 ring-line">
+            להזמין משהו אחר
+          </button>
+        </div>
+      ) : null}
     </Sheet>
   );
 }

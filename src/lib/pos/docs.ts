@@ -135,7 +135,7 @@ export function snapshotDocs(stores: Branch[], staff: StaffUser[], updatedAt: st
 }
 
 function saleSyncMark(sale: Sale): string {
-  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.publicToken ?? ""}`;
+  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.prepAt ?? ""}:${sale.publicToken ?? ""}`;
 }
 
 export function changesToDocs(

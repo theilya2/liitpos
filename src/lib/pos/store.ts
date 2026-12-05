@@ -8,6 +8,7 @@ import { discountLabel, discountLinesOf } from "@/lib/pos/discount-line";
 import { outboxWithoutDropped, pruneDemoSeed } from "@/lib/pos/baseline";
 import { applyDocs, catalogDoc, changesToDocs, deviceDoc, mergeOutbox, settingsDoc, snapshotDocs, staffDoc, type CloudDoc } from "@/lib/pos/docs";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
+import { normalizeIsraeliMobile } from "@/lib/pos/phone";
 import { roundMoney } from "@/lib/pos/money";
 import { activeVariants, changeStock, cleanGroups, cleanVariants, demandOf, groupsFor, hasEnough, splitStockKey, stockOnHand } from "@/lib/pos/options";
 import { usableImage } from "@/lib/pos/image";
@@ -32,7 +33,7 @@ import {
   kioskBranch,
   mainBranch,
 } from "@/lib/pos/seed";
-import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
+import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type PrepStatus, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
 import { canUseBusiness, isDemoMode } from "@/lib/pos/demo";
 import { readDeviceId } from "@/lib/pos/native";
 import { registerStamp, type RegisterClaim } from "@/lib/pos/register";
@@ -87,10 +88,11 @@ type PosState = BranchFields & {
     cardBrand?: string;
     lines?: CartLine[];
     channel?: "register" | "kiosk";
+    customerPhone?: string;
   }) => Sale | null;
   voidSale: (id: string) => void;
   refundSale: (input: { saleId: string; lines: RefundPick[]; tenders: TenderInput[] }) => Sale | null;
-  markKiosk: (id: string, status: "new" | "done") => void;
+  markKiosk: (id: string, status: PrepStatus) => void;
   upsertProduct: (product: Product) => void;
   addCategory: (name: string) => string | null;
   addSupplier: (name: string) => string | null;
@@ -562,6 +564,7 @@ export const usePos = create<PosState>()(
         checkout: (input) => {
           const state = get();
           const channel = input.channel ?? "register";
+          const customerPhone = input.customerPhone ? (normalizeIsraeliMobile(input.customerPhone) ?? "") : "";
           const lines = input.lines ?? state.cart;
           if (isWeekLocked(state.lastGoodSync, state.appliedReleaseAt)) return null;
           if (!lines.length) return null;
@@ -633,7 +636,9 @@ export const usePos = create<PosState>()(
             cardLast4: card?.cardLast4 ?? "",
             cardBrand: card?.cardBrand ?? "",
             channel,
-            kioskStatus: channel === "kiosk" ? "new" : null,
+            kioskStatus: channel === "kiosk" || state.settings.kitchenAll === true ? "new" : null,
+            ...(channel === "kiosk" || state.settings.kitchenAll === true ? { prepAt: new Date().toISOString() } : {}),
+            ...(customerPhone ? { customerPhone } : {}),
             ...(registerStamp(state) ?? {}),
             publicToken: newReceiptToken(),
             business: {
@@ -822,9 +827,10 @@ export const usePos = create<PosState>()(
         },
 
         markKiosk: (id, status) => {
-          const sale = get().sales.find((item) => item.id === id && item.channel === "kiosk");
-          if (!sale) return;
-          commit({ sales: get().sales.map((item) => (item.id === id ? { ...item, kioskStatus: status } : item)) });
+          const sale = get().sales.find((item) => item.id === id && (item.channel === "kiosk" || item.kioskStatus));
+          if (!sale || sale.voided || sale.kioskStatus === status) return;
+          const prepAt = new Date().toISOString();
+          commit({ sales: get().sales.map((item) => (item.id === id ? { ...item, kioskStatus: status, prepAt } : item)) });
         },
 
         saveMember: (member) => {
