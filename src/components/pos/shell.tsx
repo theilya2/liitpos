@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BarChart3, Boxes, ChefHat, LockKeyhole, Receipt, Settings2, ShoppingCart } from "lucide-react";
+import { BarChart3, Boxes, ChefHat, Lightbulb, LockKeyhole, Receipt, Settings2, ShoppingCart } from "lucide-react";
 import { AppUpdateBanner } from "@/components/pos/app-update";
 import { CloudSync, RegisterMark, SyncIndicator } from "@/components/pos/cloud-bar";
 import { areaForPath, can } from "@/lib/pos/access";
@@ -14,12 +14,13 @@ import { ZReportView } from "@/components/pos/z-report";
 import { currentUser, ensureReady, isWeekLocked, usePos } from "@/lib/pos/store";
 import type { Role } from "@/lib/pos/types";
 
-const NAV: { to: "/" | "/kitchen" | "/receipts" | "/inventory" | "/reports" | "/manage"; label: string; icon: typeof ShoppingCart; area: "sale" | "receipts" | "inventory" | "reports" | "manage" }[] = [
+const NAV: { to: "/" | "/kitchen" | "/receipts" | "/inventory" | "/reports" | "/insights" | "/manage"; label: string; icon: typeof ShoppingCart; area: "sale" | "receipts" | "inventory" | "reports" | "manage" }[] = [
   { to: "/", label: "מכירה", icon: ShoppingCart, area: "sale" },
   { to: "/kitchen", label: "מטבח", icon: ChefHat, area: "sale" },
   { to: "/receipts", label: "קבלות", icon: Receipt, area: "receipts" },
   { to: "/inventory", label: "מלאי", icon: Boxes, area: "inventory" },
   { to: "/reports", label: "דוח", icon: BarChart3, area: "reports" },
+  { to: "/insights", label: "תובנות", icon: Lightbulb, area: "manage" },
   { to: "/manage", label: "ניהול", icon: Settings2, area: "manage" },
 ];
 

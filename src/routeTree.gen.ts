@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BoardRouteImport } from './routes/board'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as KioskRouteImport } from './routes/kiosk'
 import { Route as KitchenRouteImport } from './routes/kitchen'
@@ -44,6 +45,11 @@ const AdminRoute = AdminRouteImport.update({
 const BoardRoute = BoardRouteImport.update({
   id: '/board',
   path: '/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -164,6 +171,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -283,6 +295,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   BoardRoute: typeof BoardRoute
+  InsightsRoute: typeof InsightsRoute
   InventoryRoute: typeof InventoryRoute
   KioskRoute: typeof KioskRoute
   KitchenRoute: typeof KitchenRoute
@@ -324,6 +337,13 @@ declare module '@tanstack/react-router' {
       path: '/board'
       fullPath: '/board'
       preLoaderRoute: typeof BoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -459,6 +479,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   BoardRoute: BoardRoute,
+  InsightsRoute: InsightsRoute,
   InventoryRoute: InventoryRoute,
   KioskRoute: KioskRoute,
   KitchenRoute: KitchenRoute,
