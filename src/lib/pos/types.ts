@@ -277,6 +277,8 @@ export type Settings = BusinessSnapshot & {
   upsellRules?: UpsellRule[];
   /** Register sales also go to the kitchen screen, not only kiosk orders. */
   kitchenAll?: boolean;
+  /** The owner's business WhatsApp number, digits with country code. Daily summaries go there. */
+  ownerWhatsapp?: string;
   /** Customers can order from their phone and pay at pickup. */
   ordering?: boolean;
   /** Secret part of the public order link. Empty until ordering is first turned on. */

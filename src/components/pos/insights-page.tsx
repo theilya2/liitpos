@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Info, MessageCircle } from "lucide-react";
 import { PageHeader } from "@/components/pos/shell";
 import { Tile } from "@/components/pos/insight-tile";
@@ -27,24 +28,6 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number][0];
-
-const OWNER_PHONE_KEY = "liitpos.ownerWhatsapp";
-
-function readOwnerPhone(): string {
-  try {
-    return window.localStorage.getItem(OWNER_PHONE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function writeOwnerPhone(value: string) {
-  try {
-    window.localStorage.setItem(OWNER_PHONE_KEY, value);
-  } catch {
-    // Storage blocked: the number just is not remembered.
-  }
-}
 
 export function InsightsPage() {
   const [tab, setTab] = useState<Tab>("today");
@@ -84,8 +67,7 @@ function TodayPanel() {
   const sales = usePos((state) => state.sales);
   const businessName = usePos((state) => state.settings.businessName);
   const [offset, setOffset] = useState(0);
-  const [phone, setPhone] = useState("");
-  useEffect(() => setPhone(readOwnerPhone()), []);
+  const phone = usePos((state) => state.settings.ownerWhatsapp ?? "");
   const day = useMemo(() => {
     const date = new Date();
     date.setDate(date.getDate() - offset);
@@ -134,24 +116,20 @@ function TodayPanel() {
         >
           {text}
         </pre>
-        <label className="mt-3 block">
-          <span className="mb-1 block text-sm text-muted">
-            לשלוח למספר (לא חובה. ריק = בוחרים איש קשר בוואטסאפ)
-          </span>
-          <input
-            value={phone}
-            onChange={(event) => {
-              const value = event.target.value.replace(/[^\d+\- ]/g, "").slice(0, 16);
-              setPhone(value);
-              writeOwnerPhone(value);
-            }}
-            type="tel"
-            inputMode="numeric"
-            dir="ltr"
-            placeholder="050-0000000"
-            className="h-12 w-full rounded-xl bg-paper px-3 ring-1 ring-line tabular-nums"
-          />
-        </label>
+        <p className="mt-3 text-sm text-muted">
+          {phone ? (
+            <>
+              נשלח לוואטסאפ העסקי: <span dir="ltr">+{phone}</span>
+            </>
+          ) : (
+            <>
+              לא הוגדר וואטסאפ עסקי, אז בוחרים איש קשר בוואטסאפ.{" "}
+              <Link to="/settings" className="font-semibold text-pine underline">
+                הגדרה
+              </Link>
+            </>
+          )}
+        </p>
         <button
           type="button"
           onClick={() => openExternal(whatsappHref(text, phone))}

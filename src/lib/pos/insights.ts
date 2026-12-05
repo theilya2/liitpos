@@ -136,7 +136,7 @@ export function summaryText(summary: DaySummary, businessName: string): string {
 }
 
 export function whatsappHref(text: string, phone = ""): string {
-  const digits = phone.replace(/\D/g, "").replace(/^0/, "972");
+  const digits = phone.replace(/\D/g, "").replace(/^00/, "").replace(/^0/, "972");
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 

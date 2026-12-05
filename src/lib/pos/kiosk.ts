@@ -38,7 +38,14 @@ function clamp(value: number | undefined, fallback: number, min: number, max: nu
   return Math.min(max, Math.max(min, Math.round(next)));
 }
 
-export function normalizeKioskSettings(raw: object | null | undefined): Pick<Settings, "kioskIdleSec" | "kioskWarnSec" | "kioskLock" | "kioskSlides" | "upsellRules" | "kitchenAll" | "ordering" | "orderToken"> {
+/** "050-123 4567" or "+972 50 123 4567" become "972501234567". Anything too short or long is dropped. */
+export function whatsappDigits(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const digits = value.replace(/\D/g, "").replace(/^00/, "").replace(/^0/, "972");
+  return digits.length >= 11 && digits.length <= 15 ? digits : "";
+}
+
+export function normalizeKioskSettings(raw: object | null | undefined): Pick<Settings, "kioskIdleSec" | "kioskWarnSec" | "kioskLock" | "kioskSlides" | "upsellRules" | "kitchenAll" | "ordering" | "orderToken" | "ownerWhatsapp"> {
   const source = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const timing = kioskTiming({
     kioskIdleSec: numberOrUndefined(source.kioskIdleSec),
@@ -53,6 +60,7 @@ export function normalizeKioskSettings(raw: object | null | undefined): Pick<Set
     upsellRules: rulesOf(source.upsellRules),
     kitchenAll: source.kitchenAll === true,
     ordering: source.ordering === true,
+    ownerWhatsapp: whatsappDigits(source.ownerWhatsapp),
     orderToken: typeof source.orderToken === "string" && /^[A-Za-z0-9_-]{22,64}$/.test(source.orderToken) ? source.orderToken : "",
   };
 }

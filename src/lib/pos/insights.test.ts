@@ -142,3 +142,16 @@ test("branches are ranked by turnover with the change against the period before"
     ],
   );
 });
+
+test("the business WhatsApp number is stored as digits with the country code", async () => {
+  const { whatsappDigits, normalizeKioskSettings } = await import("@/lib/pos/kiosk.ts");
+  assert.equal(whatsappDigits("050-123 4567"), "972501234567");
+  assert.equal(whatsappDigits("+972 50 123 4567"), "972501234567");
+  assert.equal(whatsappDigits("00972-3-1234567"), "97231234567");
+  assert.equal(whatsappDigits("123"), "");
+  assert.equal(
+    normalizeKioskSettings({ ownerWhatsapp: "0501234567" }).ownerWhatsapp,
+    "972501234567",
+  );
+  assert.ok(whatsappHref("x", "972501234567").startsWith("https://wa.me/972501234567?"));
+});
