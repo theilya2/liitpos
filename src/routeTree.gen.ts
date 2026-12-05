@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BoardRouteImport } from './routes/board'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as KioskRouteImport } from './routes/kiosk'
 import { Route as KitchenRouteImport } from './routes/kitchen'
@@ -22,6 +23,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as CTokenRouteImport } from './routes/c/$token'
+import { Route as OTokenRouteImport } from './routes/o/$token'
 import { Route as RTokenRouteImport } from './routes/r/$token'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminLogoutRouteImport } from './routes/api/admin/logout'
@@ -44,6 +46,11 @@ const AdminRoute = AdminRouteImport.update({
 const BoardRoute = BoardRouteImport.update({
   id: '/board',
   path: '/board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InventoryRoute = InventoryRouteImport.update({
@@ -96,6 +103,11 @@ const CTokenRoute = CTokenRouteImport.update({
   path: '/c/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OTokenRoute = OTokenRouteImport.update({
+  id: '/o/$token',
+  path: '/o/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RTokenRoute = RTokenRouteImport.update({
   id: '/r/$token',
   path: '/r/$token',
@@ -141,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -151,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$token': typeof CTokenRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$token': typeof RTokenRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
@@ -164,6 +178,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -174,6 +189,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$token': typeof CTokenRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$token': typeof RTokenRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
@@ -188,6 +204,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/board': typeof BoardRoute
+  '/insights': typeof InsightsRoute
   '/inventory': typeof InventoryRoute
   '/kiosk': typeof KioskRoute
   '/kitchen': typeof KitchenRoute
@@ -198,6 +215,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/api/health': typeof ApiHealthRoute
   '/c/$token': typeof CTokenRoute
+  '/o/$token': typeof OTokenRoute
   '/r/$token': typeof RTokenRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
@@ -213,6 +231,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -223,6 +242,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/c/$token'
+    | '/o/$token'
     | '/r/$token'
     | '/api/admin/login'
     | '/api/admin/logout'
@@ -236,6 +256,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -246,6 +267,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/c/$token'
+    | '/o/$token'
     | '/r/$token'
     | '/api/admin/login'
     | '/api/admin/logout'
@@ -259,6 +281,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/board'
+    | '/insights'
     | '/inventory'
     | '/kiosk'
     | '/kitchen'
@@ -269,6 +292,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/health'
     | '/c/$token'
+    | '/o/$token'
     | '/r/$token'
     | '/api/admin/login'
     | '/api/admin/logout'
@@ -283,6 +307,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   BoardRoute: typeof BoardRoute
+  InsightsRoute: typeof InsightsRoute
   InventoryRoute: typeof InventoryRoute
   KioskRoute: typeof KioskRoute
   KitchenRoute: typeof KitchenRoute
@@ -293,6 +318,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ApiHealthRoute: typeof ApiHealthRoute
   CTokenRoute: typeof CTokenRoute
+  OTokenRoute: typeof OTokenRoute
   RTokenRoute: typeof RTokenRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminLogoutRoute: typeof ApiAdminLogoutRoute
@@ -324,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/board'
       fullPath: '/board'
       preLoaderRoute: typeof BoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/inventory': {
@@ -396,6 +429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/o/$token': {
+      id: '/o/$token'
+      path: '/o/$token'
+      fullPath: '/o/$token'
+      preLoaderRoute: typeof OTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$token': {
       id: '/r/$token'
       path: '/r/$token'
@@ -459,6 +499,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   BoardRoute: BoardRoute,
+  InsightsRoute: InsightsRoute,
   InventoryRoute: InventoryRoute,
   KioskRoute: KioskRoute,
   KitchenRoute: KitchenRoute,
@@ -469,6 +510,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ApiHealthRoute: ApiHealthRoute,
   CTokenRoute: CTokenRoute,
+  OTokenRoute: OTokenRoute,
   RTokenRoute: RTokenRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminLogoutRoute: ApiAdminLogoutRoute,

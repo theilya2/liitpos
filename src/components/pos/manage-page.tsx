@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { OrderingAdmin } from "@/components/pos/ordering-admin";
 import { KioskAdmin } from "@/components/pos/kiosk-admin";
 import { PromoAdmin } from "@/components/pos/promo-admin";
 import { ShelfAdmin } from "@/components/pos/shelf-admin";
@@ -114,6 +115,7 @@ export function ManagePage() {
             <span className="mt-1 block text-xs font-normal">לחיצה מחליפה. מתאים לבית קפה שמכין גם הזמנות דלפק.</span>
           </button>
         </section>
+        <OrderingAdmin />
         <ShelfAdmin />
         <KioskAdmin />
         <PromoAdmin />
