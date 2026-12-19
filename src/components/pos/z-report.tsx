@@ -21,7 +21,7 @@ export function ZReportView({ report }: { report: ZReport }) {
       <header className="text-center">
         <p className="text-sm text-muted">דוח Z</p>
         <h2 className="text-xl font-semibold">{report.storeName}</h2>
-        <p className="mt-1 text-sm font-semibold">מספר {report.number}</p>
+        <p className="mt-1 text-sm font-semibold">מספר {report.registerNo && typeof report.zSeq === "number" ? `${report.registerNo}-${report.zSeq}` : report.number}</p>
         {report.registerNo ? <p className="text-sm font-semibold">{registerCaption(report.registerNo, report.registerName)}</p> : null}
         <p className="text-sm text-muted">{formatDay(report.closedAt)}</p>
         <p className="text-sm text-muted">נסגר על ידי {report.closedBy || "—"}</p>
@@ -47,6 +47,17 @@ export function ZReportView({ report }: { report: ZReport }) {
         <Row label="מע״מ" value={formatILS(report.vat)} />
         <Row label="לפני מע״מ" value={formatILS(report.net)} />
       </div>
+      {report.firstDocNo || report.firstCreditNo || typeof report.grandSales === "number" ? (
+        <>
+          <div className="my-4 border-t border-dashed border-line" />
+          <div className="space-y-1">
+            {report.firstDocNo ? <Row label="חשבוניות מס קבלה" value={`${report.firstDocNo} עד ${report.lastDocNo ?? report.firstDocNo}`} /> : null}
+            {report.firstCreditNo ? <Row label="חשבוניות מס זיכוי" value={`${report.firstCreditNo} עד ${report.lastCreditNo ?? report.firstCreditNo}`} /> : null}
+            {typeof report.grandSales === "number" ? <Row label="מונה מצטבר · מכירות" value={formatILS(report.grandSales)} /> : null}
+            {typeof report.grandCredits === "number" ? <Row label="מונה מצטבר · זיכויים" value={formatILS(report.grandCredits)} /> : null}
+          </div>
+        </>
+      ) : null}
       <div className="my-4 border-t border-dashed border-line" />
       <div className="space-y-1">
         {report.byMethod.map((row) => (

@@ -277,7 +277,7 @@ export function PosFrame({ children }: { children: ReactNode }) {
       </div>
       {receiptToPrint ? (
         <div className="print-root">
-          <ReceiptView sale={receiptToPrint} />
+          <ReceiptView sale={receiptToPrint} purpose="print" />
         </div>
       ) : null}
       {zToPrint ? (

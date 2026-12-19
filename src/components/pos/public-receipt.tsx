@@ -1,4 +1,5 @@
 import { ReceiptView } from "@/components/pos/receipt";
+import { documentHeading } from "@/lib/pos/invoice";
 import type { Sale } from "@/lib/pos/types";
 
 export function PublicReceipt({ sale }: { sale: Sale | null }) {
@@ -12,11 +13,11 @@ export function PublicReceipt({ sale }: { sale: Sale | null }) {
       </main>
     );
   }
-  const title = sale.kind === "credit" ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`;
+  const title = documentHeading(sale);
   return (
     <main className="mx-auto w-full max-w-lg px-3 py-6">
       <h1 className="sr-only">{title}</h1>
-      <ReceiptView sale={sale} />
+      <ReceiptView sale={sale} purpose="digital" />
     </main>
   );
 }

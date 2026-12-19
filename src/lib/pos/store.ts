@@ -32,10 +32,23 @@ import {
   kioskBranch,
   mainBranch,
 } from "@/lib/pos/seed";
-import { type Branch, type CartLine, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
+import { type Branch, type CartLine, type InvoiceCustomer, type CashMove, type Category, type ClubMember, type Discount, type DrawerOpen, type HeldOrder, type PaymentMethod, type Product, type PunchKind, type Role, type Sale, type Settings, type StaffUser, type StockMove, type StockReason, type TerminalKind, type ZReport } from "@/lib/pos/types";
 import { canUseBusiness, isDemoMode } from "@/lib/pos/demo";
 import { readDeviceId } from "@/lib/pos/native";
 import { registerStamp, type RegisterClaim } from "@/lib/pos/register";
+import {
+  cleanAllocationNo,
+  cleanCustomer,
+  docRange,
+  floorFromDocs,
+  makeInvoice,
+  mergeSeries,
+  seriesGate,
+  SERIES_WAITING_MESSAGE,
+  type InvoiceSeries,
+  type SeriesFloor,
+  type SeriesGate,
+} from "@/lib/pos/invoice";
 import { withPrintSettings } from "@/lib/pos/printer";
 import { isReceiptToken, newReceiptToken } from "@/lib/pos/receipt-link";
 import { applyPunchEdit, cleanPunches, clockByPin, manualPunch, voidPunchRecord } from "@/lib/pos/timeclock";
@@ -61,6 +74,17 @@ type PosState = BranchFields & {
   gateStoreId: string | null;
   receiptToPrint: Sale | null;
   zToPrint: ZReport | null;
+  /** This register's tax document and Z counters. Persisted, and floored by the cloud on every pull. */
+  invoiceSeries: InvoiceSeries | null;
+  /** Buyer details for the next tax invoice. Cleared after each sale. */
+  invoiceCustomer: InvoiceCustomer | null;
+  /** מספר הקצאה for the next tax invoice. Cleared after each sale. */
+  invoiceAllocation: string;
+  setInvoiceCustomer: (customer: InvoiceCustomer | null, allocationNo?: string) => void;
+  /** Set when the server answered a pull without any series: it predates tax invoices. */
+  seriesUnsupported: boolean;
+  /** Take the cloud's highest used numbers for this register. Counters only move forward. */
+  adoptSeries: (floor: SeriesFloor | null, supported?: boolean) => void;
   addProductToCart: (product: Product) => boolean;
   addCartLine: (line: CartLine) => boolean;
   addCustomItem: (name: string, price: number) => void;
@@ -104,6 +128,8 @@ type PosState = BranchFields & {
   clearHistory: () => void;
   resetDemo: () => void;
   queuePrint: (sale: Sale) => void;
+  /** Record that the original of a tax document was handed over. Later copies say העתק. */
+  markOriginal: (saleId: string, by: "print" | "digital") => void;
   attachReceiptToken: (saleId: string) => string;
   queueZPrint: (report: ZReport) => void;
   login: (userId: string, pin: string) => boolean;
@@ -366,7 +392,27 @@ export const usePos = create<PosState>()(
         gateStoreId: null,
         receiptToPrint: null,
         zToPrint: null,
+        invoiceSeries: null,
+        invoiceCustomer: null,
+        invoiceAllocation: "",
+        seriesUnsupported: false,
         ...initialBranch,
+
+        setInvoiceCustomer: (customer, allocationNo) =>
+          set({ invoiceCustomer: cleanCustomer(customer), invoiceAllocation: cleanAllocationNo(allocationNo ?? "") }),
+
+        adoptSeries: (floor, supported = true) => {
+          const state = get();
+          if (state.seriesUnsupported !== !supported) set({ seriesUnsupported: !supported });
+          if (!floor) return;
+          if (state.registerNo !== floor.registerNo || state.registerBusinessId !== floor.businessId) return;
+          const branch = state.stores.find((item) => item.id === floor.businessId);
+          const sales = floor.businessId === state.activeStoreId ? state.sales : (branch?.sales ?? []);
+          const zReports = floor.businessId === state.activeStoreId ? state.zReports : (branch?.zReports ?? []);
+          const own = floorFromDocs(floor.businessId, floor.registerNo, sales, zReports);
+          const withLocal = mergeSeries(state.invoiceSeries, own, new Date().toISOString());
+          set({ invoiceSeries: mergeSeries(withLocal, floor, new Date().toISOString()) });
+        },
 
         addProductToCart: (product) => {
           if (!product.active) return false;
@@ -460,7 +506,7 @@ export const usePos = create<PosState>()(
           commit({ cart: next });
         },
 
-        clearCart: () => commit({ cart: [], discount: null }),
+        clearCart: () => commit({ cart: [], discount: null, invoiceCustomer: null, invoiceAllocation: "" }),
 
         setDiscount: (discount) => commit({ discount }),
 
@@ -591,6 +637,17 @@ export const usePos = create<PosState>()(
               : [];
           const settled = settleSale(totals.total, parts);
           if (!settled) return null;
+          const gate = invoiceGateOf(state);
+          if (!gate.ok && gate.reason === "waiting") return null;
+          const issued = gate.ok
+            ? makeInvoice({
+                type: "tax-invoice-receipt",
+                series: gate.series.registerNo,
+                seq: gate.series.tax + 1,
+                customer: channel === "kiosk" ? null : state.invoiceCustomer,
+                allocationNo: channel === "kiosk" ? "" : state.invoiceAllocation,
+              })
+            : null;
           const number = state.nextReceipt;
           const by = channel === "kiosk" ? "קיוסק" : actorName(state);
           const card = settled.tenders.find((line) => line.method === "card" || line.method === "club");
@@ -636,6 +693,7 @@ export const usePos = create<PosState>()(
             kioskStatus: channel === "kiosk" ? "new" : null,
             ...(registerStamp(state) ?? {}),
             publicToken: newReceiptToken(),
+            ...(issued ? { invoice: issued } : {}),
             business: {
               businessName: state.settings.businessName,
               ownerName: state.settings.ownerName,
@@ -678,6 +736,8 @@ export const usePos = create<PosState>()(
           commit({
             sales: [sale, ...state.sales],
             nextReceipt: number + 1,
+            ...(issued && gate.ok ? { invoiceSeries: { ...gate.series, tax: issued.seq } } : {}),
+            ...(channel === "kiosk" ? {} : { invoiceCustomer: null, invoiceAllocation: "" }),
             products,
             stockMoves: [...moves, ...state.stockMoves].slice(0, 400),
             ...(input.lines ? {} : { cart: [], discount: null }),
@@ -689,7 +749,8 @@ export const usePos = create<PosState>()(
         voidSale: (id) => {
           const state = get();
           const sale = state.sales.find((item) => item.id === id);
-          if (!sale || sale.voided || sale.zId || isCredit(sale)) return;
+          // An issued tax invoice is never voided. It is cancelled with a credit invoice.
+          if (!sale || sale.voided || sale.zId || isCredit(sale) || sale.invoice) return;
           if (state.sales.some((item) => item.kind === "credit" && !item.voided && item.creditOfId === id)) return;
           const by = actorName(state);
           const moves: StockMove[] = [];
@@ -734,6 +795,17 @@ export const usePos = create<PosState>()(
           if (input.tenders.some((line) => !allowed.has(line.method))) return null;
           const settled = settleSale(quote.total, input.tenders);
           if (!settled) return null;
+          const gate = invoiceGateOf(state);
+          if (!gate.ok && gate.reason === "waiting") return null;
+          const issuedCredit = gate.ok
+            ? makeInvoice({
+                type: "tax-credit-invoice",
+                series: gate.series.registerNo,
+                seq: gate.series.credit + 1,
+                customer: sale.invoice?.customer ?? null,
+                creditOf: sale.invoice ?? null,
+              })
+            : null;
           const number = state.nextCredit ?? 1;
           const by = actorName(state);
           const now = new Date().toISOString();
@@ -777,6 +849,7 @@ export const usePos = create<PosState>()(
             ...(registerStamp(state) ?? {}),
             business: sale.business,
             publicToken: newReceiptToken(),
+            ...(issuedCredit ? { invoice: issuedCredit } : {}),
           };
           const moves: StockMove[] = [];
           let products = state.products;
@@ -814,6 +887,7 @@ export const usePos = create<PosState>()(
           commit({
             sales: [note, ...state.sales],
             nextCredit: number + 1,
+            ...(issuedCredit && gate.ok ? { invoiceSeries: { ...gate.series, credit: issuedCredit.seq } } : {}),
             products,
             stockMoves: [...moves, ...state.stockMoves].slice(0, 400),
             ...(issued.length ? { credits: [...(state.credits ?? []), ...issued] } : {}),
@@ -988,9 +1062,19 @@ export const usePos = create<PosState>()(
           const left = roundMoney(Math.max(0, leftInDrawer));
           const times = open.map((sale) => new Date(sale.createdAt).getTime());
           const manualDiscounts = discountLinesOf(open);
+          // A paired register numbers its Z reports in its own series and keeps
+          // running totals that never reset. Before the series is confirmed it
+          // keeps the older shared numbering.
+          const gate = invoiceGateOf(state);
+          const series = gate.ok && stamp ? gate.series : null;
+          const zSeq = series ? series.z + 1 : null;
+          const grandSales = series ? roundMoney(series.grandSales + figures.gross) : null;
+          const grandCredits = series ? roundMoney(series.grandCredits + figures.creditTotal) : null;
+          const taxRange = docRange(open, "tax-invoice-receipt");
+          const creditRange = docRange(open, "tax-credit-invoice");
           const report: ZReport = {
             id: newId(),
-            number: state.nextZ,
+            number: zSeq ?? state.nextZ,
             closedAt: new Date().toISOString(),
             closedBy: actorName(state),
             storeName: state.settings.businessName,
@@ -1022,11 +1106,19 @@ export const usePos = create<PosState>()(
             paidOut: paidOut(moves),
             leftInDrawer: left,
             drawerOpens: state.drawerOpens.length,
+            ...(zSeq !== null && grandSales !== null && grandCredits !== null ? { zSeq, grandSales, grandCredits } : {}),
+            ...(taxRange ? { firstDocNo: taxRange.first, lastDocNo: taxRange.last } : {}),
+            ...(creditRange ? { firstCreditNo: creditRange.first, lastCreditNo: creditRange.last } : {}),
           };
+          const closing = new Set(open.map((sale) => sale.id));
           commit({
-            sales: state.sales.map((sale) => (sale.zId ? sale : { ...sale, zId: report.id })),
+            // Only the sales this Z counted. Another register's sales stay open for its own Z.
+            sales: state.sales.map((sale) => (sale.zId || !closing.has(sale.id) ? sale : { ...sale, zId: report.id })),
             zReports: [report, ...state.zReports],
-            nextZ: state.nextZ + 1,
+            nextZ: zSeq !== null ? state.nextZ : state.nextZ + 1,
+            ...(series && zSeq !== null && grandSales !== null && grandCredits !== null
+              ? { invoiceSeries: { ...series, z: zSeq, grandSales, grandCredits } }
+              : {}),
             drawerOpens: [],
             cashMoves: moves.map((move) => (move.zId ? move : { ...move, zId: report.id })),
             settings: { ...state.settings, openingFloat: left },
@@ -1064,14 +1156,30 @@ export const usePos = create<PosState>()(
           });
         },
 
-        queuePrint: (sale) => set({ receiptToPrint: sale, zToPrint: null }),
+        queuePrint: (sale) => {
+          set({ receiptToPrint: sale, zToPrint: null });
+          // The first copy that leaves the register is the original. Later prints say העתק.
+          get().markOriginal(sale.id, "print");
+        },
+
+        markOriginal: (saleId, by) => {
+          const stored = get().sales.find((item) => item.id === saleId);
+          if (!stored?.invoice || stored.originalBy) return;
+          commit({ sales: get().sales.map((item) => (item.id === saleId ? { ...item, originalBy: by } : item)) });
+        },
 
         attachReceiptToken: (saleId) => {
           const sale = get().sales.find((item) => item.id === saleId);
           if (!sale) return "";
-          if (isReceiptToken(sale.publicToken)) return sale.publicToken;
+          const originalBy = sale.invoice && !sale.originalBy ? ("digital" as const) : sale.originalBy;
+          if (isReceiptToken(sale.publicToken)) {
+            if (originalBy !== sale.originalBy) {
+              commit({ sales: get().sales.map((item) => (item.id === saleId ? { ...item, originalBy } : item)) });
+            }
+            return sale.publicToken;
+          }
           const publicToken = newReceiptToken();
-          commit({ sales: get().sales.map((item) => (item.id === saleId ? { ...item, publicToken } : item)) });
+          commit({ sales: get().sales.map((item) => (item.id === saleId ? { ...item, publicToken, ...(originalBy ? { originalBy } : {}) } : item)) });
           return publicToken;
         },
         queueZPrint: (report) => set({ zToPrint: report, receiptToPrint: null }),
@@ -1281,6 +1389,7 @@ export const usePos = create<PosState>()(
         registerBusinessId: state.registerBusinessId,
         registerRevoked: state.registerRevoked,
         gateStoreId: state.gateStoreId,
+        invoiceSeries: state.invoiceSeries,
       }),
       migrate: (persisted, version) => {
         if (!persisted || typeof persisted !== "object") return persisted as PosState;
@@ -1323,6 +1432,7 @@ export const usePos = create<PosState>()(
           registerBusinessId: next.registerBusinessId ?? "",
           registerRevoked: next.registerRevoked === true,
           gateStoreId: next.gateStoreId ?? null,
+          invoiceSeries: next.invoiceSeries ?? null,
         };
       },
     },
@@ -1394,3 +1504,27 @@ export function currentUser(state: PosState): StaffUser | null {
 }
 
 export type { Role };
+
+/** Demo mode has no paired register. It shows sample invoices in series 0, kept on the device. */
+function demoSeries(state: PosState): InvoiceSeries {
+  const local = state.invoiceSeries;
+  if (local && local.registerNo === 0 && local.businessId === state.activeStoreId) return local;
+  return { businessId: state.activeStoreId, registerNo: 0, tax: 0, credit: 0, z: 0, grandSales: 0, grandCredits: 0, confirmedAt: "demo" };
+}
+
+/** Can this device issue tax documents right now, and from which series. */
+export function invoiceGateOf(state: PosState): SeriesGate {
+  const stamp = registerStamp(state);
+  if (!stamp && isDemoMode()) return { ok: true, series: demoSeries(state) };
+  const gate = seriesGate(state.invoiceSeries, stamp, state.activeStoreId);
+  // A server from before tax invoices never sends a series. Keep selling with
+  // internal receipts rather than stopping the register until the server is updated.
+  if (!gate.ok && gate.reason === "waiting" && state.seriesUnsupported) return { ok: false, reason: "unpaired" };
+  return gate;
+}
+
+/** Message to show before taking a payment, or null when the register can issue invoices. */
+export function invoiceBlocker(state: PosState): string | null {
+  const gate = invoiceGateOf(state);
+  return !gate.ok && gate.reason === "waiting" ? SERIES_WAITING_MESSAGE : null;
+}

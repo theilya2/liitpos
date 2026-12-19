@@ -13,7 +13,8 @@ import { hasEnough, needsPicker, shelfPrice } from "@/lib/pos/options";
 import { pricedOrPlain } from "@/lib/pos/promo";
 import { setCustomerPhase } from "@/lib/pos/customer-display";
 import { confirmReceipt } from "@/lib/pos/receipt-io";
-import { usePos } from "@/lib/pos/store";
+import { invoiceBlocker, usePos } from "@/lib/pos/store";
+import { syncNow } from "@/lib/pos/sync";
 import { chargeTerminal, deviceLabel, paymentPlan, terminalOrigin } from "@/lib/pos/terminal";
 import type { CartLine, Product, TenderMethod, TerminalKind } from "@/lib/pos/types";
 
@@ -382,6 +383,12 @@ function KioskPay({
 
   async function send() {
     if (method !== "card" && method !== "club") return;
+    // Never charge a card before the register can issue the tax invoice for it.
+    if (invoiceBlocker(usePos.getState())) {
+      void syncNow();
+      setMessage("הקופה עדיין לא מוכנה להפיק חשבוניות. פנו לקופה.");
+      return;
+    }
     if (!ready) {
       setMessage("המסוף לא הוגדר. אפשר לשלם במזומן בדלפק.");
       return;
@@ -446,6 +453,11 @@ function KioskPay({
         <button
           type="button"
           onClick={() => {
+            if (invoiceBlocker(usePos.getState())) {
+              void syncNow();
+              setMessage("הקופה עדיין לא מוכנה להפיק חשבוניות. פנו לקופה.");
+              return;
+            }
             const sale = checkout({ method: "cash", tendered: due, lines, channel: "kiosk" });
             if (!sale) {
               setMessage("אי אפשר לסגור את ההזמנה. בדקו מלאי או נעילת שבוע.");
