@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Banknote, Calculator, CreditCard, IdCard, Minus, Pause, Plus, Printer, Search, Smartphone, Ticket, Trash2, Wallet, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { useOpenPreOrders } from "@/components/pos/use-preorders";
 import { CashSheet } from "@/components/pos/cash-sheet";
 import { InvoiceCustomerFields, SeriesWaitingNotice } from "@/components/pos/invoice-customer";
 import { Numpad } from "@/components/pos/numpad";
+import { useDialog } from "@/components/pos/use-dialog";
 import { OptionSheet } from "@/components/pos/option-sheet";
 import { ReceiptView } from "@/components/pos/receipt";
 import { SendReceipt } from "@/components/pos/send-sms";
@@ -40,30 +43,38 @@ const METHOD_ICON = {
 function Overlay({
   title,
   onClose,
+  footer,
+  dismissOnBackdrop = true,
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** Tap outside closes. Off for the pay sheet, where a stray touch must not drop a payment in progress. */
+  dismissOnBackdrop?: boolean;
+  /** Main actions. They stay pinned under the scrolling content, so the cashier never scrolls to finish. */
+  footer?: ReactNode;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const ref = useDialog<HTMLDivElement>(onClose);
+  const titleId = useId();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center" role="presentation">
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center"
+      role="presentation"
+      onClick={(event) => {
+        if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
+        ref={ref}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="overlay-title"
-        className="flex max-h-full min-h-0 w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface text-ink shadow-none sm:max-w-xl sm:rounded-3xl"
+        aria-labelledby={titleId}
+        className="flex max-h-full min-h-0 w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-surface text-ink shadow-none outline-none sm:max-w-xl sm:rounded-3xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-          <h2 id="overlay-title" className="text-lg font-semibold">
+          <h2 id={titleId} className="text-lg font-semibold">
             {title}
           </h2>
           <button type="button" onClick={onClose} aria-label="סגירה" className="flex h-12 w-12 items-center justify-center rounded-full bg-paper">
@@ -71,6 +82,7 @@ function Overlay({
           </button>
         </div>
         <div className="scroll-pane min-h-0 flex-1 p-4">{children}</div>
+        {footer ? <div className="sheet-footer shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,var(--inset-bottom))]">{footer}</div> : null}
       </div>
     </div>
   );
@@ -395,9 +407,72 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
     pushDraft({ authCode: auth, terminal: deviceReady ? device : null, payments: plan.count });
   }
 
+  const cardBusy = phase === "wait" || phase === "ok";
+  const footer = seriesBlocked ? null : remaining <= 0.001 ? (
+      <button type="button" onClick={() => closeWith(inputs)} className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink">
+        סיום
+      </button>
+    ) : method === "cash" ? (
+      <>
+        {message ? <p role="alert" className="text-center text-sm text-copper">{message}</p> : null}
+        {(draft?.change ?? 0) > 0 ? (
+          <p className="flex items-baseline justify-between rounded-xl bg-pine-soft px-3 py-1.5 text-pine" aria-live="polite">
+            <span className="text-sm font-semibold">עודף ללקוח</span>
+            <span className="text-2xl font-bold tabular-nums">{formatILS(draft?.change ?? 0)}</span>
+          </p>
+        ) : null}
+        <button
+          type="button"
+          disabled={!draft}
+          onClick={() => pushDraft()}
+          className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40"
+        >
+          {draftCloses ? "אישור ופתיחת מגירה" : "הוספת מזומן"}
+        </button>
+      </>
+    ) : method === "card" || method === "club" ? (
+      <>
+        {message ? <p role="alert" className="text-center text-sm text-copper">{message}</p> : null}
+        {phase === "ok" ? (
+          <p className="text-center text-sm font-semibold text-pine">אושר</p>
+        ) : phase === "wait" ? (
+          <button
+            type="button"
+            onClick={() => abortRef.current?.abort()}
+            className="h-14 w-full rounded-2xl bg-paper text-lg font-semibold ring-1 ring-line"
+          >
+            ממתינים למסוף… ביטול
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!deviceReady || tooSmall || !draft}
+            onClick={() => void sendToTerminal()}
+            className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40"
+          >
+            שליחה ל{deviceLabel(device)}
+          </button>
+        )}
+        {cardBusy ? null : (
+          <button type="button" disabled={!draft} onClick={() => pushDraft()} className="h-12 w-full rounded-2xl bg-paper text-sm font-semibold ring-1 ring-line disabled:opacity-40">
+            {draftCloses ? "סגירה בלי מסוף" : "הוספת הסכום בלי מסוף"}
+          </button>
+        )}
+      </>
+    ) : (
+      <>
+        {message ? <p role="alert" className="text-center text-sm text-copper">{message}</p> : null}
+        <button type="button" disabled={!draft} onClick={() => pushDraft()} className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
+          {draftCloses ? `סיום ב${METHOD_LABEL[method]}` : `הוספת ${METHOD_LABEL[method]}`}
+        </button>
+      </>
+    );
+
   return (
     <Overlay
       title="תשלום"
+      footer={footer}
+      dismissOnBackdrop={false}
       onClose={() => {
         abortRef.current?.abort();
         onClose();
@@ -454,19 +529,20 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
                 setMessage("");
                 setPad("");
               }}
-              className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-xs ${active ? "bg-pine text-pine-ink" : "bg-paper text-ink ring-1 ring-line"}`}
+              aria-pressed={active}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-sm ${active ? "bg-pine font-semibold text-pine-ink" : "bg-paper text-ink ring-1 ring-line"}`}
             >
-              <Icon className="size-4" />
+              <Icon className="size-5" aria-hidden="true" />
               {METHOD_LABEL[item]}
             </button>
           );
         })}
       </div>
       ) : null}
-      {seriesBlocked ? null : remaining <= 0.001 ? (
-        <button type="button" onClick={() => closeWith(inputs)} className="mt-4 h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink">
-          סיום
-        </button>
+      {seriesBlocked ? (
+        <p role="alert" className="mt-4 rounded-2xl bg-copper-soft p-3 text-center text-sm text-[#9d174d]">{seriesBlocked}</p>
+      ) : remaining <= 0.001 ? (
+        <p className="mt-4 text-center text-base font-semibold text-pine">החשבון שולם במלואו.</p>
       ) : method === "cash" ? (
         <div className="mt-4 space-y-3">
           <div className="rounded-2xl bg-paper px-4 py-3">
@@ -491,15 +567,6 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
           </div>
           <Numpad onKey={(key) => setPad((current) => pushMoneyKey(current, key))} />
           <p className="text-center text-xs text-muted">אפשר לחלק לכמה אמצעים. עודף מחושב רק על המזומן, והוא מעוגל לעשר אגורות.</p>
-          {message ? <p className="text-center text-sm text-copper">{message}</p> : null}
-          <button
-            type="button"
-            disabled={!draft}
-            onClick={() => pushDraft()}
-            className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40"
-          >
-            {draftCloses ? "אישור ופתיחת מגירה" : "הוספת מזומן"}
-          </button>
         </div>
       ) : method === "card" || method === "club" ? (
         <div className="mt-4 space-y-3">
@@ -550,28 +617,7 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
             {deviceReady ? `נשלח אל ${endpoint.ip}:${endpoint.port}` : "המנהל מגדיר את כתובת המסוף בהגדרות. אותה כתובת צריכה להיות גם במכשיר עצמו."}
           </p>
           {tooSmall ? <p className="shake-flash rounded-xl text-center text-sm text-copper">כל תשלום צריך להיות לפחות שקל.</p> : null}
-          {message ? <p className="text-center text-sm text-copper">{message}</p> : null}
           {phase === "wait" || phase === "ok" || phase === "fail" ? <PayRing phase={phase === "ok" ? "ok" : phase === "fail" ? "fail" : "wait"} /> : null}
-          {phase === "ok" ? (
-            <p className="text-center text-sm font-semibold text-pine">אושר</p>
-          ) : phase === "wait" ? (
-            <button
-              type="button"
-              onClick={() => abortRef.current?.abort()}
-              className="h-14 w-full rounded-2xl bg-paper text-lg font-semibold ring-1 ring-line"
-            >
-              ממתינים למסוף… ביטול
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={!deviceReady || tooSmall || !draft}
-              onClick={() => void sendToTerminal()}
-              className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40"
-            >
-              שליחה ל{deviceLabel(device)}
-            </button>
-          )}
           {phase === "fail" ? (
             <div className="space-y-2">
               <label className="block text-sm text-muted">
@@ -589,9 +635,6 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
               </button>
             </div>
           ) : null}
-          <button type="button" disabled={!draft} onClick={() => pushDraft()} className="h-12 w-full rounded-2xl bg-paper text-sm font-semibold ring-1 ring-line disabled:opacity-40">
-            {draftCloses ? "סגירה בלי מסוף" : "הוספת הסכום בלי מסוף"}
-          </button>
         </div>
       ) : (
         <div className="mt-4 space-y-3">
@@ -603,10 +646,6 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
           ) : null}
           <p className="text-center text-sm text-muted">שדה ריק מחייב את כל היתרה, {formatILS(remaining)}.</p>
           <Numpad onKey={(key) => setPad((current) => pushMoneyKey(current, key))} />
-          {message ? <p className="text-center text-sm text-copper">{message}</p> : null}
-          <button type="button" disabled={!draft} onClick={() => pushDraft()} className="h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
-            {draftCloses ? `סיום ב${METHOD_LABEL[method]}` : `הוספת ${METHOD_LABEL[method]}`}
-          </button>
         </div>
       )}
     </Overlay>
@@ -636,23 +675,40 @@ function DoneSheet({ sale, onClose }: { sale: Sale; onClose: () => void }) {
   }
 
   return (
-    <Overlay title={documentHeading(sale)} onClose={onClose}>
+    <Overlay
+      title={documentHeading(sale)}
+      onClose={onClose}
+      footer={
+        <>
+          {delivery === "ask" && !choice ? (
+            <>
+              <p className="text-center text-base font-semibold">קבלה מודפסת או דיגיטלית?</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => void printChosen()} className="min-h-14 rounded-2xl bg-pine-soft text-base font-semibold text-pine">
+                  מודפסת
+                </button>
+                <button type="button" onClick={() => setChoice("digital")} className="min-h-14 rounded-2xl bg-paper text-base font-semibold ring-1 ring-line">
+                  דיגיטלית
+                </button>
+              </div>
+            </>
+          ) : null}
+          <button type="button" data-autofocus onClick={onClose} className="min-h-14 w-full rounded-2xl bg-pine px-3 text-lg font-semibold text-pine-ink">
+            מכירה חדשה
+          </button>
+        </>
+      }
+    >
       <PayBurst />
       <p className="mb-3 text-center text-lg font-semibold text-pine">התשלום נקלט</p>
+      {sale.change > 0 ? (
+        <p className="mb-3 flex items-baseline justify-between rounded-2xl bg-pine-soft px-4 py-3 text-pine">
+          <span className="text-base font-semibold">עודף ללקוח</span>
+          <span className="text-3xl font-bold tabular-nums">{formatILS(sale.change)}</span>
+        </p>
+      ) : null}
       <ReceiptView sale={sale} />
-      {delivery === "ask" && !choice ? (
-        <div className="mt-4">
-          <p className="text-center text-base font-semibold">קבלה מודפסת או דיגיטלית?</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => void printChosen()} className="min-h-14 rounded-2xl bg-pine text-sm font-semibold text-pine-ink">
-              מודפסת
-            </button>
-            <button type="button" onClick={() => setChoice("digital")} className="min-h-14 rounded-2xl bg-paper text-sm font-semibold ring-1 ring-line">
-              דיגיטלית
-            </button>
-          </div>
-        </div>
-      ) : (
+      {delivery === "ask" && !choice ? null : (
         <>
           {choice !== "digital" ? (
             <button
@@ -671,9 +727,6 @@ function DoneSheet({ sale, onClose }: { sale: Sale; onClose: () => void }) {
           {choice === "digital" || delivery === "digital" || delivery === "print" ? <SendReceipt sale={sale} /> : null}
         </>
       )}
-      <button type="button" onClick={onClose} className="mt-2 min-h-14 w-full rounded-2xl bg-pine px-3 text-lg font-semibold text-pine-ink">
-        מכירה חדשה
-      </button>
     </Overlay>
   );
 }
@@ -786,15 +839,16 @@ function PromoRows({ totals }: { totals: PricedCart }) {
   );
 }
 
-function SwipeLine({ selected, onSelect, onDelete, children }: { selected: boolean; onSelect: () => void; onDelete: () => void; children: ReactNode }) {
+function SwipeLine({ label, selected, onSelect, onDelete, children }: { label: string; selected: boolean; onSelect: () => void; onDelete: () => void; children: ReactNode }) {
   const origin = useRef<number | null>(null);
   const [shift, setShift] = useState(0);
   return (
     <div className="relative mb-1 overflow-hidden rounded-xl">
       <div className="absolute inset-0 flex items-center justify-end bg-[#e11d63] px-3 text-xs font-semibold text-white">מחיקה</div>
       <div
-        role="button"
         tabIndex={0}
+        role="group"
+        aria-label={selected ? `${label}, נבחרה` : label}
         style={{ transform: `translateX(${shift}px)` }}
         onPointerDown={(event) => {
           if ((event.target as HTMLElement).closest("button")) return;
@@ -818,11 +872,29 @@ function SwipeLine({ selected, onSelect, onDelete, children }: { selected: boole
         }}
         onClick={() => onSelect()}
         onKeyDown={(event) => {
-          if (event.key === "Enter") onSelect();
+          if (event.target !== event.currentTarget) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onSelect();
+          }
+          if (event.key === "Delete" || event.key === "Backspace") onDelete();
         }}
-        className={`relative flex w-full flex-wrap items-center gap-2 rounded-xl px-1.5 py-1 text-start ${selected ? "bg-pine-soft" : "bg-paper"}`}
+        className={`relative flex w-full flex-wrap items-center gap-2 rounded-xl px-1.5 py-1 text-start ${selected ? "bg-pine-soft ring-2 ring-pine" : "bg-paper"}`}
       >
         {children}
+        {selected ? (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete();
+            }}
+            className="flex h-11 w-full items-center justify-center gap-1.5 rounded-lg bg-copper-soft text-sm font-semibold text-[#9d174d]"
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+            הסרת השורה
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -852,8 +924,9 @@ function ShelfTile({ product, qty, onAdd }: { product: Product; qty: number; onA
           <span className="flex h-full items-center justify-center text-base font-semibold text-pine">{product.name.slice(0, 1)}</span>
         )}
         {qty > 0 ? (
-          <span className="absolute end-1 top-1 rounded-full bg-pine px-1.5 text-xs font-semibold text-pine-ink tabular-nums">{qty}</span>
+          <span className="absolute end-1 top-1 rounded-full bg-pine px-1.5 text-xs font-semibold text-pine-ink tabular-nums" aria-label={`${qty} בחשבון`}>{qty}</span>
         ) : null}
+        {out ? <span className="absolute inset-x-0 bottom-0 bg-ink/80 py-0.5 text-xs font-semibold text-white">אזל במלאי</span> : null}
       </span>
       <span className="flex min-h-12 w-full flex-col items-center justify-center gap-0.5 px-1.5 py-1.5">
         <span className="line-clamp-2 min-h-[2.5em] w-full text-sm font-medium leading-tight">{product.name}</span>
@@ -897,6 +970,7 @@ export function SalePage() {
   const logo = usePos((state) => state.settings.logo);
   const markKiosk = usePos((state) => state.markKiosk);
   const [query, setQuery] = useState("");
+  const [announce, setAnnounce] = useState("");
   const [shelfCat, setShelfCat] = useState("all");
   const [pad, setPad] = useState("");
   const [qtyPad, setQtyPad] = useState("");
@@ -930,6 +1004,8 @@ export function SalePage() {
   const activeCat = shelfCat !== "all" && shelfCategories.some((category) => category.id === shelfCat) ? shelfCat : "all";
   const shelfProducts = activeCat === "all" ? upper : upper.filter((product) => product.categoryId === activeCat);
   const livePromos = promos.filter((promo) => promoOpen(promo, new Date()));
+  const phoneOrders = useOpenPreOrders();
+  const phoneNew = phoneOrders.filter((order) => order.status === "new").length;
   const incoming = useMemo(
     () => sales.filter((sale) => sale.channel === "kiosk" && sale.kioskStatus === "new" && !sale.voided).slice(0, 3),
     [sales],
@@ -1086,7 +1162,8 @@ export function SalePage() {
       pushToast(outcome.toast);
       return false;
     }
-    pushToast("נוסף");
+    // The line in the ticket and the count on the tile already show the add. Only screen readers hear it.
+    setAnnounce(`${product.name} נוסף לחשבון`);
     return true;
   }
 
@@ -1174,7 +1251,7 @@ export function SalePage() {
             tryAdd(product);
           }}
         />
-        <div className="shrink-0 border-t border-line px-2 py-2">
+        <div className="promo-shelf shrink-0 border-t border-line px-2 py-2">
           <p className="mb-1.5 text-xs font-semibold">מבצעים</p>
           {livePromos.length === 0 ? (
             <p className="text-xs text-muted">אין מבצעים פעילים עכשיו.</p>
@@ -1198,6 +1275,7 @@ export function SalePage() {
       </section>
 
       <section aria-label="חשבון נוכחי" className="register-panel register-ticket bg-surface ring-1 ring-line">
+        <p className="sr-only" role="status" aria-live="polite">{announce}</p>
         <header className="flex shrink-0 items-center gap-2 px-2.5 pt-2">
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-base font-semibold leading-tight">{businessName}</h1>
@@ -1210,37 +1288,42 @@ export function SalePage() {
           </div>
           <SyncIndicator />
         </header>
-        <div className="grid shrink-0 grid-cols-5 gap-1 px-2 pt-2">
+        <div className="ticket-tools grid shrink-0 grid-cols-5 gap-1 px-2 pt-2" role="toolbar" aria-label="פעולות קופה">
           <button
             type="button"
             disabled={!cart.length || held.length >= 5}
-            aria-label={`הקפאה ${held.length} מתוך 5`}
             onClick={() => {
               if (!holdCart()) setNote(held.length >= 5 ? "אפשר להקפיא עד 5 חשבונות." : "אין מה להקפיא.");
             }}
-            className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-paper px-0.5 text-[10px] font-medium leading-none ring-1 ring-line disabled:opacity-40"
+            className="ticket-tool disabled:opacity-40"
           >
-            <Pause className="size-3.5 shrink-0" />
-            {held.length}/5
+            <Pause className="size-4 shrink-0" aria-hidden="true" />
+            <span>הקפאה {held.length}/5</span>
           </button>
-          <button type="button" onClick={() => void drawer()} className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-paper px-0.5 text-[10px] font-medium leading-none ring-1 ring-line">
-            <Wallet className="size-3.5 shrink-0" />
-            מגירה
+          <button type="button" onClick={() => void drawer()} className="ticket-tool">
+            <Wallet className="size-4 shrink-0" aria-hidden="true" />
+            <span>פתיחת מגירה</span>
           </button>
-          <button type="button" aria-label="הכנסה / הוצאה" onClick={() => setCashOpen(true)} className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-paper px-0.5 text-[10px] font-medium leading-none ring-1 ring-line">
-            <Banknote className="size-3.5 shrink-0" />
-            קופה
+          <button type="button" onClick={() => setCashOpen(true)} className="ticket-tool">
+            <Banknote className="size-4 shrink-0" aria-hidden="true" />
+            <span>תנועת מזומן</span>
           </button>
-          <button type="button" onClick={lastReceipt} className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-paper px-0.5 text-[10px] font-medium leading-none ring-1 ring-line">
-            <Printer className="size-3.5 shrink-0" />
-            קבלה
+          <button type="button" onClick={lastReceipt} className="ticket-tool">
+            <Printer className="size-4 shrink-0" aria-hidden="true" />
+            <span>קבלה אחרונה</span>
           </button>
-          <button type="button" aria-label="כמות / מחיר" onClick={() => setPadOpen(true)} className="flex h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-pine-soft px-0.5 text-[10px] font-semibold leading-none text-pine">
-            <Calculator className="size-3.5 shrink-0" />
-            מחיר
+          <button type="button" onClick={() => setPadOpen(true)} className="ticket-tool ticket-tool-accent">
+            <Calculator className="size-4 shrink-0" aria-hidden="true" />
+            <span>כמות / מחיר</span>
           </button>
         </div>
         {note ? <p className="shrink-0 truncate px-2 pt-1 text-xs text-muted">{note}</p> : null}
+        {phoneOrders.length > 0 ? (
+          <Link to="/kitchen" className="mx-2 mt-2 flex h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-pine-soft text-sm font-semibold text-pine">
+            <Smartphone className="size-4" />
+            {phoneNew ? `${phoneNew} הזמנות חדשות מהנייד` : `${phoneOrders.length} הזמנות מהנייד פתוחות`}
+          </Link>
+        ) : null}
         {incoming.length > 0 ? (
           <div className="flex shrink-0 gap-2 overflow-x-auto px-2 pt-2">
             {incoming.map((sale) => (
@@ -1269,38 +1352,38 @@ export function SalePage() {
             ))}
           </div>
         ) : null}
-        <ul className="scroll-pane min-h-0 flex-1 px-2 py-1">
+        <ul className="scroll-pane min-h-0 flex-1 px-2 py-1" aria-label="שורות החשבון">
           {cart.length === 0 ? (
-            <li className="py-4 text-center text-xs text-muted">החשבון ריק. בוחרים מהמדף, או מוסיפים מוצר כללי בסכום.</li>
+            <li className="py-6 text-center text-sm text-muted">החשבון ריק. בוחרים מוצר מהמדף, או לוחצים «כמות / מחיר» לסכום חופשי.</li>
           ) : (
             cart.map((line) => (
               <li key={line.key} className="cart-pop">
-                <SwipeLine selected={selectedKey === line.key} onSelect={() => setSelectedKey(line.key)} onDelete={() => dropLine(line.key)}>
+                <SwipeLine label={line.name} selected={selectedKey === line.key} onSelect={() => setSelectedKey(line.key)} onDelete={() => dropLine(line.key)}>
                   <span className="min-w-0 flex-1 basis-24 truncate text-sm font-medium">{line.name}</span>
                   <span className="text-sm font-semibold tabular-nums">{formatILS(roundMoney(line.unitPrice * line.qty))}</span>
                   <span className="ms-auto flex items-center gap-2">
                     <button
                       type="button"
-                      aria-label="הפחתה"
+                      aria-label={`הפחתת ${line.name}`}
                       onClick={(event) => {
                         event.stopPropagation();
                         setQty(line.key, line.qty - 1);
                       }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-surface"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-surface ring-1 ring-line"
                     >
-                      <Minus className="size-3.5" />
+                      <Minus className="size-4" />
                     </button>
-                    <span className="w-5 text-center text-xs font-semibold tabular-nums">{line.qty}</span>
+                    <span className="w-6 text-center text-base font-semibold tabular-nums" aria-label={`כמות ${line.qty}`}>{line.qty}</span>
                     <button
                       type="button"
-                      aria-label="הוספה"
+                      aria-label={`הוספת ${line.name}`}
                       onClick={(event) => {
                         event.stopPropagation();
                         setQty(line.key, line.qty + 1);
                       }}
-                      className="flex h-10 w-10 items-center justify-center rounded-full bg-surface"
+                      className="flex h-11 w-11 items-center justify-center rounded-full bg-surface ring-1 ring-line"
                     >
-                      <Plus className="size-3.5" />
+                      <Plus className="size-4" />
                     </button>
                   </span>
                 </SwipeLine>
@@ -1309,15 +1392,18 @@ export function SalePage() {
           )}
         </ul>
         <div className="shrink-0 space-y-1 border-t border-line px-2 py-2">
-          <div className="flex gap-2 overflow-x-auto">
+          <div className="flex items-center gap-2 overflow-x-auto" role="group" aria-label="הנחה על כל החשבון">
+            <span className="shrink-0 text-sm text-muted" aria-hidden="true">הנחה</span>
             {[5, 10, 15].map((percent) => {
               const active = discount?.kind === "percent" && discount.value === percent;
               return (
                 <button
                   key={percent}
                   type="button"
+                  aria-pressed={active}
+                  disabled={!cart.length}
                   onClick={() => setDiscount(active ? null : { kind: "percent", value: percent })}
-                  className={`h-12 shrink-0 rounded-full px-3 text-xs ${active ? "bg-copper text-pine-ink" : "bg-copper-soft text-copper"}`}
+                  className={`h-12 min-w-14 shrink-0 rounded-full px-3 text-sm font-semibold disabled:opacity-40 ${active ? "bg-copper text-pine-ink" : "bg-copper-soft text-[#9d174d]"}`}
                 >
                   {percent}%
                 </button>

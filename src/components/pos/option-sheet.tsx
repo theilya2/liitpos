@@ -1,8 +1,9 @@
+import { ModalFrame } from "@/components/pos/modal-frame";
 import { useMemo, useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
-import { formatILS } from "@/lib/pos/money";
-import { activeVariants, buildConfiguredLine, groupsFor, ruleLabel, stockOnHand } from "@/lib/pos/options";
-import type { CartLine, ModifierGroup, Product } from "@/lib/pos/types";
+import { Check, Minus, Plus, X } from "lucide-react";
+import { KIOSK_TEXT, allergensOf, dietOf, priceIn, productDescription, productName, ruleText, termName } from "@/lib/pos/kiosk-i18n";
+import { activeVariants, buildConfiguredLine, groupsFor, stockOnHand } from "@/lib/pos/options";
+import type { CartLine, KioskLang, ModifierGroup, Product } from "@/lib/pos/types";
 
 type Step = { kind: "variant" } | { kind: "group"; group: ModifierGroup };
 
@@ -13,6 +14,7 @@ export function OptionSheet({
   onClose,
   onAdd,
   initialQty = 1,
+  lang,
 }: {
   product: Product;
   presetVariantId?: string | null;
@@ -20,7 +22,16 @@ export function OptionSheet({
   onClose: () => void;
   onAdd: (line: CartLine) => void;
   initialQty?: number;
+  /** Set on the customer kiosk. The register leaves it out and stays in Hebrew. */
+  lang?: KioskLang;
 }) {
+  const shown = lang ?? "he";
+  const t = KIOSK_TEXT[shown];
+  const price = (value: number) => priceIn(value, shown);
+  const term = (id: string, hebrew: string) => termName(product, shown, id, hebrew);
+  const description = lang ? productDescription(product, lang) : "";
+  const allergens = lang ? allergensOf(product) : [];
+  const diet = lang ? dietOf(product) : [];
   const variants = activeVariants(product);
   const groups = groupsFor(product);
   const steps = useMemo<Step[]>(() => {
@@ -73,30 +84,38 @@ export function OptionSheet({
       qty,
     });
     if (!line) {
-      setError("חסרה בחירה.");
+      setError(t.missingChoice);
       return;
     }
     if (product.trackStock && qty > cap) {
-      setError("אין מספיק במלאי.");
+      setError(t.notEnough);
       return;
     }
     onAdd(line);
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
-      <div role="dialog" aria-modal="true" className="scroll-pane max-h-full min-h-0 w-full max-w-lg rounded-t-3xl bg-surface p-4 text-ink sm:max-w-xl sm:rounded-3xl">
+    <ModalFrame onClose={onClose} label={product.name} showClose={false} className="scroll-pane max-h-full min-h-0 w-full max-w-lg rounded-t-3xl bg-surface p-4 text-ink sm:max-w-xl sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{product.name}</h2>
-          <button type="button" onClick={onClose} aria-label="סגירה" className="flex h-12 w-12 items-center justify-center rounded-full bg-paper">
+          <h2 className="text-lg font-semibold">{productName(product, shown)}</h2>
+          <button type="button" onClick={onClose} aria-label={t.close} className="flex h-12 w-12 items-center justify-center rounded-full bg-paper">
             <X className="size-5" />
           </button>
         </div>
-        <p className="text-2xl font-semibold tabular-nums text-copper">{preview ? formatILS(preview.unitPrice) : formatILS(chosenVariant?.price ?? product.price)}</p>
-        {steps.length > 1 ? <p className="mt-1 text-sm text-muted">שלב {step + 1} מתוך {steps.length}</p> : null}
+        <p className="text-2xl font-semibold tabular-nums text-copper">{preview ? price(preview.unitPrice) : price(chosenVariant?.price ?? product.price)}</p>
+        {description ? <p className="mt-1 text-sm text-pretty text-muted">{description}</p> : null}
+        {diet.length || allergens.length ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+            {diet.map((tag) => (
+              <span key={tag} className="rounded-full bg-pine-soft px-2 py-1 font-medium text-pine">{t.tags[tag]}</span>
+            ))}
+            {allergens.length ? <span className="kiosk-allergens rounded-full bg-copper-soft px-2 py-1 font-medium text-copper">{t.contains}: {allergens.map((tag) => t.tags[tag]).join(", ")}</span> : null}
+          </div>
+        ) : null}
+        {steps.length > 1 ? <p className="mt-1 text-sm text-muted">{t.step(step + 1, steps.length)}</p> : null}
         {current?.kind === "variant" ? (
           <div className="mt-4 space-y-2">
-            <p className="text-sm font-medium">בחרו אפשרות</p>
+            <p className="text-sm font-medium">{t.chooseOption}</p>
             {variants.map((variant) => {
               const left = product.trackStock ? variant.stock - taken(variant.id) : null;
               const out = left !== null && left <= 0;
@@ -106,6 +125,7 @@ export function OptionSheet({
                   key={variant.id}
                   type="button"
                   disabled={out}
+                  aria-pressed={on}
                   onClick={() => {
                     setVariantId(variant.id);
                     setQty(1);
@@ -113,8 +133,11 @@ export function OptionSheet({
                   }}
                   className={`flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-start disabled:opacity-40 ${on ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
                 >
-                  <span className="font-medium">{variant.name}</span>
-                  <span className="tabular-nums">{formatILS(variant.price)}{variant.sku ? ` · ${variant.sku}` : ""}</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    <Check className={`size-4 shrink-0 ${on ? "" : "opacity-0"}`} aria-hidden="true" />
+                    {term(variant.id, variant.name)}
+                  </span>
+                  <span className="tabular-nums">{price(variant.price)}{variant.sku && !lang ? ` · ${variant.sku}` : ""}</span>
                 </button>
               );
             })}
@@ -122,18 +145,22 @@ export function OptionSheet({
         ) : null}
         {current?.kind === "group" ? (
           <div className="mt-4 space-y-2">
-            <p className="text-sm font-medium">{current.group.name} · {ruleLabel(current.group)}</p>
+            <p className="text-sm font-medium">{term(current.group.id, current.group.name)} · {ruleText(current.group, t)}</p>
             {current.group.options.map((option) => {
               const on = (picks[current.group.id] ?? []).includes(option.id);
               return (
                 <button
                   key={option.id}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => toggle(current.group, option.id)}
                   className={`flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-start ${on ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
                 >
-                  <span className="font-medium">{option.name}</span>
-                  <span className="tabular-nums">{option.price ? `+${formatILS(option.price)}` : "כלול"}</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    <Check className={`size-4 shrink-0 ${on ? "" : "opacity-0"}`} aria-hidden="true" />
+                    {term(option.id, option.name)}
+                  </span>
+                  <span className="tabular-nums">{option.price ? `+${price(option.price)}` : t.included}</span>
                 </button>
               );
             })}
@@ -141,11 +168,11 @@ export function OptionSheet({
         ) : null}
         {last ? (
           <div className="mt-4 flex items-center justify-center gap-4">
-            <button type="button" aria-label="הקטנת כמות" onClick={() => setQty((value) => Math.max(1, value - 1))} className="flex h-12 w-12 items-center justify-center rounded-full bg-paper ring-1 ring-line">
+            <button type="button" aria-label={t.less} onClick={() => setQty((value) => Math.max(1, value - 1))} className="flex h-12 w-12 items-center justify-center rounded-full bg-paper ring-1 ring-line">
               <Minus aria-hidden="true" />
             </button>
             <span className="w-8 text-center text-xl font-semibold tabular-nums">{qty}</span>
-            <button type="button" aria-label="הגדלת כמות" onClick={() => setQty((value) => Math.min(cap || 1, value + 1))} className="flex h-12 w-12 items-center justify-center rounded-full bg-paper ring-1 ring-line">
+            <button type="button" aria-label={t.more} onClick={() => setQty((value) => Math.min(cap || 1, value + 1))} className="flex h-12 w-12 items-center justify-center rounded-full bg-paper ring-1 ring-line">
               <Plus aria-hidden="true" />
             </button>
           </div>
@@ -154,20 +181,19 @@ export function OptionSheet({
         <div className={`mt-4 grid gap-2 ${step > 0 ? "grid-cols-2" : "grid-cols-1"}`}>
           {step > 0 ? (
             <button type="button" onClick={() => setStep((value) => value - 1)} className="min-h-12 rounded-2xl bg-paper text-sm font-medium ring-1 ring-line">
-              חזרה
+              {t.back}
             </button>
           ) : null}
           {last ? (
             <button type="button" disabled={!stepReady()} onClick={add} className="min-h-14 rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
-              הוסף לעגלה
+              {t.addToCart}
             </button>
           ) : (
             <button type="button" disabled={!stepReady()} onClick={() => setStep((value) => value + 1)} className="min-h-14 rounded-2xl bg-pine text-lg font-semibold text-pine-ink disabled:opacity-40">
-              הבא
+              {t.next}
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }

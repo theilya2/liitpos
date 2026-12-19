@@ -1,3 +1,4 @@
+import { ModalFrame } from "@/components/pos/modal-frame";
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { ProductFormDialog, draftFromProduct, emptyProductDraft, productFromDraft, type ProductDraft } from "@/components/pos/product-form";
@@ -104,51 +105,60 @@ export function InventoryPage() {
           />
           <button
             type="button"
+            aria-pressed={lowOnly}
             onClick={() => setLowOnly((value) => !value)}
-            className={`h-12 shrink-0 rounded-2xl px-4 text-sm ${lowOnly ? "bg-copper text-pine-ink" : "bg-surface ring-1 ring-line"}`}
+            className={`h-12 shrink-0 rounded-2xl px-4 text-sm font-medium ${lowOnly ? "bg-copper text-pine-ink" : "bg-surface ring-1 ring-line"}`}
           >
-            חוסרים
+            רק חוסרים
           </button>
         </div>
         <ul className="space-y-2">
           {visible.map((row) => {
             const low = row.stock <= row.lowStock;
             return (
-              <li key={row.key}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPicked({ productId: row.productId, variantId: row.variantId, stock: row.stock, name: row.name });
-                    setMode("receive");
-                    setQty("");
-                  }}
-                  className="flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-start ring-1 ring-line"
-                >
-                  {row.image ? <img src={row.image} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-pine-soft text-sm font-semibold text-pine">{row.name.slice(0, 1)}</span>}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{row.name}</span>
-                    <span className={`text-sm ${low ? "text-copper" : "text-muted"}`}>{low ? "מתחת לסף" : "במלאי"} · סף {row.lowStock}{row.sku ? ` · ${row.sku}` : ""}</span>
+              <li key={row.key} className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-3 py-3 ring-1 ring-line">
+                {row.image ? <img src={row.image} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-pine-soft text-sm font-semibold text-pine" aria-hidden="true">{row.name.slice(0, 1)}</span>}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{row.name}</span>
+                  <span className={`text-sm ${low ? "font-medium text-[#9d174d]" : "text-muted"}`}>
+                    {low ? "מתחת לסף" : "במלאי"} · סף {row.lowStock}
+                    {row.sku ? ` · מק״ט ${row.sku}` : ""}
                   </span>
-                  <span className="text-end">
-                    <span className="block font-semibold tabular-nums">{row.stock}</span>
-                    <span className="text-xs text-muted tabular-nums">{formatILS(row.stock * row.price)}</span>
-                  </span>
-                </button>
-                {canEdit ? (
+                </span>
+                <span className="text-end">
+                  <span className="block text-lg font-semibold tabular-nums">{row.stock} <span className="text-sm font-normal text-muted">יח׳</span></span>
+                  <span className="text-xs text-muted tabular-nums">שווי {formatILS(row.stock * row.price)}</span>
+                </span>
+                <span className="flex w-full gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => {
-                      const product = products.find((item) => item.id === row.productId);
-                      if (!product) return;
-                      setFormError("");
-                      setSupplierName("");
-                      setDraft(draftFromProduct(product));
+                      setPicked({ productId: row.productId, variantId: row.variantId, stock: row.stock, name: row.name });
+                      setMode("receive");
+                      setQty("");
                     }}
-                    className="mt-1 h-12 w-full rounded-2xl bg-paper text-sm ring-1 ring-line"
+                    aria-label={`עדכון כמות: ${row.name}`}
+                    className="h-12 flex-1 rounded-xl bg-pine-soft px-4 text-sm font-semibold text-pine sm:flex-none"
                   >
-                    עריכת {row.name}
+                    עדכון כמות
                   </button>
-                ) : null}
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const product = products.find((item) => item.id === row.productId);
+                        if (!product) return;
+                        setFormError("");
+                        setSupplierName("");
+                        setDraft(draftFromProduct(product));
+                      }}
+                      aria-label={`עריכת המוצר ${row.name}`}
+                      className="h-12 flex-1 rounded-xl bg-paper px-4 text-sm font-medium ring-1 ring-line sm:flex-none"
+                    >
+                      עריכה
+                    </button>
+                  ) : null}
+                </span>
               </li>
             );
           })}
@@ -177,17 +187,16 @@ export function InventoryPage() {
         </section>
       </div>
       {picked ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
-          <form
-            role="dialog"
-            aria-modal="true"
+        <ModalFrame
+          onClose={() => setPicked(null)}
+          label={picked.name}
             onSubmit={(event) => {
               event.preventDefault();
               apply();
             }}
             className="w-full max-w-lg rounded-t-3xl bg-surface p-4 sm:rounded-3xl"
           >
-            <h2 className="text-lg font-semibold">{picked.name}</h2>
+            <h2 className="min-h-12 pe-14 text-lg font-semibold leading-[3rem]">{picked.name}</h2>
             <p className="text-sm text-muted">עכשיו במלאי: {picked.stock}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(
@@ -218,8 +227,7 @@ export function InventoryPage() {
                 עדכון
               </button>
             </div>
-          </form>
-        </div>
+        </ModalFrame>
       ) : null}
       {draft && canEdit ? (
         <ProductFormDialog

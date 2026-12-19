@@ -1,3 +1,4 @@
+import { ModalFrame } from "@/components/pos/modal-frame";
 import { useState } from "react";
 import { X } from "lucide-react";
 import { formatILS } from "@/lib/pos/money";
@@ -21,10 +22,10 @@ export function CashSheet({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
-      <form
-        role="dialog"
-        aria-modal="true"
+    <ModalFrame
+        showClose={false}
+      onClose={onClose}
+      label="תנועת מזומן"
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -58,7 +59,6 @@ export function CashSheet({ onClose }: { onClose: () => void }) {
         <button type="submit" className="mt-4 min-h-12 w-full rounded-2xl bg-pine font-semibold text-pine-ink">
           שמירה {amount ? formatILS(Number(amount.replace(",", ".")) || 0) : ""}
         </button>
-      </form>
-    </div>
+    </ModalFrame>
   );
 }

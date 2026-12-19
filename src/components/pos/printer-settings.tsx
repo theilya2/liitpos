@@ -1,3 +1,4 @@
+import { SettingSwitch } from "@/components/pos/setting-switch";
 import { useEffect, useState } from "react";
 import { askUsbPermission, printTestReceipt, readUsbPrinters } from "@/lib/pos/receipt-io";
 import { hasUsbPrint } from "@/lib/pos/native";
@@ -55,6 +56,7 @@ export function PrinterSettings() {
             <button
               key={mode}
               type="button"
+              aria-pressed={delivery === mode}
               onClick={() => chooseDelivery(mode)}
               className={`min-h-12 rounded-xl px-2 text-sm font-medium ${delivery === mode ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
             >
@@ -63,23 +65,19 @@ export function PrinterSettings() {
           ))}
         </div>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={customerOn}
-        onClick={() => updateSettings({ customerScreen: !customerOn })}
-        className={`min-h-12 w-full rounded-xl px-3 py-2 text-sm font-medium text-pretty leading-snug ${customerOn ? "bg-pine-soft text-pine" : "bg-paper ring-1 ring-line"}`}
-      >
-        {customerOn ? "מסך לקוח פעיל" : "מסך לקוח כבוי"}
-        <span className="mt-1 block text-xs font-normal">
-          {secondScreen ? "זוהה מסך נוסף" : "בלי מסך נוסף זה פשוט לא מוצג"}
-        </span>
-      </button>
-      <div className="grid grid-cols-2 gap-2">
+      <SettingSwitch
+        label="מסך לקוח"
+        hint={secondScreen ? "זוהה מסך נוסף." : "לא זוהה מסך נוסף, ולכן כרגע לא יוצג כלום."}
+        checked={customerOn}
+        onChange={(next) => updateSettings({ customerScreen: next })}
+      />
+      <p className="text-sm font-medium">רוחב נייר</p>
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="רוחב נייר">
         {([58, 80] as const).map((width) => (
           <button
             key={width}
             type="button"
+            aria-pressed={paper === width}
             onClick={() => updateSettings({ paperWidth: width })}
             className={`min-h-12 rounded-xl px-2 text-sm font-medium ${paper === width ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
           >
@@ -87,15 +85,11 @@ export function PrinterSettings() {
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={drawer}
-        onClick={() => updateSettings({ openDrawer: !drawer })}
-        className={`min-h-12 w-full rounded-xl px-3 py-2 text-sm font-medium text-pretty leading-snug ${drawer ? "bg-pine-soft text-pine" : "bg-paper ring-1 ring-line"}`}
-      >
-        {drawer ? "פתיחת מגירה בתשלום מזומן" : "בלי פתיחת מגירה אוטומטית"}
-      </button>
+      <SettingSwitch
+        label="פתיחת מגירה אוטומטית בתשלום במזומן"
+        checked={drawer}
+        onChange={(next) => updateSettings({ openDrawer: next })}
+      />
       <label className="block">
         <span className="mb-1 block text-sm text-muted">שם המדפסת</span>
         <input
