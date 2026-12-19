@@ -3,6 +3,7 @@ import { ArrowLeftRight, Banknote, Calculator, CreditCard, IdCard, Minus, Pause,
 import { Link } from "@tanstack/react-router";
 import { useOpenPreOrders } from "@/components/pos/use-preorders";
 import { CashSheet } from "@/components/pos/cash-sheet";
+import { InvoiceCustomerFields, SeriesWaitingNotice } from "@/components/pos/invoice-customer";
 import { Numpad } from "@/components/pos/numpad";
 import { OptionSheet } from "@/components/pos/option-sheet";
 import { ReceiptView } from "@/components/pos/receipt";
@@ -23,7 +24,8 @@ import { pricedOrPlain, promoHeadline, promoOpen, promoPlan, selectPromos, type 
 import { expandTopShelf, selectTopShelf } from "@/lib/pos/shelves";
 import { registerCaption } from "@/lib/pos/register";
 import { foldTenders, previewTender, remainingExact, type TenderInput } from "@/lib/pos/tender";
-import { currentUser, isWeekLocked, usePos } from "@/lib/pos/store";
+import { documentHeading } from "@/lib/pos/invoice";
+import { currentUser, invoiceBlocker, isWeekLocked, usePos } from "@/lib/pos/store";
 import { chargeTerminal, deviceLabel, isSafeIpv4, MAX_PAYMENTS, paymentPlan } from "@/lib/pos/terminal";
 import { METHOD_LABEL, PAYMENT_METHODS, type Category, type Discount, type PaymentMethod, type Product, type Promo, type Sale, type TerminalKind } from "@/lib/pos/types";
 
@@ -244,6 +246,7 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
   const appliedReleaseAt = usePos((state) => state.appliedReleaseAt);
   const products = usePos((state) => state.products);
   const checkout = usePos((state) => state.checkout);
+  const seriesBlocked = usePos(invoiceBlocker);
   const credits = usePos((state) => selectCredits(state.credits));
   const seeded = seed ? findCredit(credits, seed.code) : null;
   const totals = pricedOrPlain(cart, products, settings.promos, discount, settings.vatRate);
@@ -296,6 +299,12 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
     const block = creditBlocker(selectCredits(usePos.getState().credits), next, Date.now());
     if (block) {
       setMessage(block);
+      setShake((value) => value + 1);
+      return;
+    }
+    const waiting = invoiceBlocker(usePos.getState());
+    if (waiting) {
+      setMessage(waiting);
       setShake((value) => value + 1);
       return;
     }
@@ -411,6 +420,8 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
         <p className="mt-1 text-center text-sm text-pine">מבצע {totals.promoLabel} · {formatILS(totals.promoAmount)}</p>
       ) : null}
       <ManualDiscount discount={discount} amount={totals.discountAmount} />
+      <InvoiceCustomerFields net={totals.net} />
+      <SeriesWaitingNotice />
       {taken.length ? (
         <ul className="mt-3 space-y-2">
           {taken.map((line, index) => (
@@ -429,7 +440,7 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
           ))}
         </ul>
       ) : null}
-      {remaining > 0.001 ? (
+      {remaining > 0.001 && !seriesBlocked ? (
       <div className="mt-4 grid grid-cols-4 gap-2">
         {PAYMENT_METHODS.map((item) => {
           const Icon = METHOD_ICON[item];
@@ -454,7 +465,7 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
         })}
       </div>
       ) : null}
-      {remaining <= 0.001 ? (
+      {seriesBlocked ? null : remaining <= 0.001 ? (
         <button type="button" onClick={() => closeWith(inputs)} className="mt-4 h-14 w-full rounded-2xl bg-pine text-lg font-semibold text-pine-ink">
           סיום
         </button>
@@ -627,7 +638,7 @@ function DoneSheet({ sale, onClose }: { sale: Sale; onClose: () => void }) {
   }
 
   return (
-    <Overlay title={`קבלה ${sale.number}`} onClose={onClose}>
+    <Overlay title={documentHeading(sale)} onClose={onClose}>
       <PayBurst />
       <p className="mb-3 text-center text-lg font-semibold text-pine">התשלום נקלט</p>
       <ReceiptView sale={sale} />

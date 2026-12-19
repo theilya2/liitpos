@@ -251,6 +251,7 @@ export type KioskText = {
   cannotClose: string;
   chargedNotSaved: string;
   payFailed: string;
+  notReady: string;
   returningHelp: string;
   phone: string;
   search: string;
@@ -328,6 +329,7 @@ const HE: KioskText = {
   cannotClose: "אי אפשר לסגור את ההזמנה. בדקו מלאי או נעילת שבוע.",
   chargedNotSaved: "החיוב אושר אבל ההזמנה לא נשמרה. פנו לקופה.",
   payFailed: "התשלום לא עבר",
+  notReady: "הקופה עדיין לא מוכנה להפיק חשבוניות. פנו לקופה.",
   returningHelp: "מקלידים את הנייד שמסרתם בהזמנה הקודמת.",
   phone: "טלפון נייד",
   search: "חיפוש",
@@ -424,6 +426,7 @@ const AR: KioskText = {
   cannotClose: "تعذّر إتمام الطلب. يرجى التوجه إلى المنضدة.",
   chargedNotSaved: "تمت الموافقة على الدفع لكن الطلب لم يُحفظ. يرجى التوجه إلى الصندوق.",
   payFailed: "لم يتم الدفع",
+  notReady: "الصندوق غير جاهز بعد لإصدار الفواتير. يرجى التوجه إلى الصندوق.",
   returningHelp: "أدخلوا رقم الهاتف المحمول الذي استخدمتموه في الطلب السابق.",
   phone: "رقم الهاتف المحمول",
   search: "بحث",
@@ -520,6 +523,7 @@ const EN: KioskText = {
   cannotClose: "We couldn't complete the order. Please ask at the counter.",
   chargedNotSaved: "The payment went through but the order wasn't saved. Please go to the counter.",
   payFailed: "The payment didn't go through",
+  notReady: "The register isn't ready to issue invoices yet. Please go to the counter.",
   returningHelp: "Type the mobile number you gave on your last order.",
   phone: "Mobile number",
   search: "Search",
@@ -616,6 +620,7 @@ const RU: KioskText = {
   cannotClose: "Не удалось оформить заказ. Обратитесь, пожалуйста, на кассу.",
   chargedNotSaved: "Оплата прошла, но заказ не сохранился. Обратитесь, пожалуйста, на кассу.",
   payFailed: "Оплата не прошла",
+  notReady: "Касса ещё не готова выдавать счета. Обратитесь, пожалуйста, на кассу.",
   returningHelp: "Введите мобильный номер, который вы оставили в прошлом заказе.",
   phone: "Мобильный телефон",
   search: "Найти",

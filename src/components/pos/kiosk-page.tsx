@@ -15,7 +15,8 @@ import { setCustomerPhase } from "@/lib/pos/customer-display";
 import { confirmReceipt } from "@/lib/pos/receipt-io";
 import { lastOrderFor, reorderLines } from "@/lib/pos/orders";
 import { matchClubMember, normalizeIsraeliMobile } from "@/lib/pos/phone";
-import { usePos } from "@/lib/pos/store";
+import { invoiceBlocker, usePos } from "@/lib/pos/store";
+import { syncNow } from "@/lib/pos/sync";
 import { chargeTerminal, paymentPlan, terminalOrigin } from "@/lib/pos/terminal";
 import { ALLERGEN_TAGS, type AllergenTag, type CartLine, type KioskLang, type Product, type Sale, type TenderMethod, type TerminalKind } from "@/lib/pos/types";
 
@@ -576,6 +577,12 @@ function KioskPay({
 
   async function send() {
     if (method !== "card" && method !== "club") return;
+    // Never charge a card before the register can issue the tax invoice for it.
+    if (invoiceBlocker(usePos.getState())) {
+      void syncNow();
+      setMessage(t.notReady);
+      return;
+    }
     if (!ready) {
       setMessage(t.terminalMissingHelp);
       return;
@@ -656,6 +663,11 @@ function KioskPay({
         <button
           type="button"
           onClick={() => {
+            if (invoiceBlocker(usePos.getState())) {
+              void syncNow();
+              setMessage(t.notReady);
+              return;
+            }
             const sale = checkout({ method: "cash", tendered: due, lines, channel: "kiosk", customerPhone: validPhone ?? undefined });
             if (!sale) {
               setMessage(t.cannotClose);

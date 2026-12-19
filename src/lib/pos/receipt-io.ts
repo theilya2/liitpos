@@ -1,6 +1,7 @@
 import { Directory, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { receiptPlainText } from "@/components/pos/receipt";
+import { documentHeading, documentRef } from "@/lib/pos/invoice";
 import { pulseCashDrawer } from "@/lib/pos/drawer";
 import {
   buildReceiptJob,
@@ -108,9 +109,11 @@ export async function pulseDrawer(): Promise<"sent" | "unavailable"> {
 }
 
 /** Print one receipt. USB named Default, then the first USB printer, then the system dialog. */
-export async function deliverPrint(sale: Sale, options: { kick?: boolean } = {}): Promise<"usb" | "system"> {
+export async function deliverPrint(given: Sale, options: { kick?: boolean } = {}): Promise<"usb" | "system"> {
   const settings = usePos.getState().settings;
   const kick = options.kick === true;
+  // Use the stored copy, so a second print of the same sale is marked העתק.
+  const sale = usePos.getState().sales.find((item) => item.id === given.id) ?? given;
   usePos.getState().queuePrint(sale);
   const usb = await sendUsb(buildReceiptJob(sale, settings, kick));
   if (usb === "usb") return "usb";
@@ -159,7 +162,7 @@ function downloadBytes(bytes: Uint8Array, filename: string, type: string) {
 }
 
 async function renderReceiptJpeg(sale: Sale): Promise<{ bytes: Uint8Array; width: number; height: number }> {
-  const printLines = receiptPrintLines(sale);
+  const printLines = receiptPrintLines(sale, "digital");
   const width = 576;
   const pad = 28;
   const rowHeight = (line: PrintLine) => (line.size === "lg" ? 52 : line.size === "sm" ? 34 : 42);
@@ -221,13 +224,16 @@ async function writeCache(name: string, bytes: Uint8Array): Promise<string> {
 export type ShareResult = "shared" | "saved" | "cancelled";
 
 /** Share a receipt image, a one-page PDF, and the plain text. All of it is created on the device. */
-export async function shareReceipt(sale: Sale): Promise<ShareResult> {
-  const text = receiptPlainText(sale);
-  const title = sale.kind === "credit" ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`;
+export async function shareReceipt(given: Sale): Promise<ShareResult> {
+  const sale = usePos.getState().sales.find((item) => item.id === given.id) ?? given;
+  const text = receiptPlainText(sale, "digital");
+  const title = documentHeading(sale);
   const image = await renderReceiptJpeg(sale);
+  usePos.getState().markOriginal(sale.id, "digital");
   const pdf = jpegToPdf(image.bytes, image.width, image.height);
-  const pdfName = `receipt-${sale.number}.pdf`;
-  const imageName = `receipt-${sale.number}.jpg`;
+  const fileRef = documentRef(sale);
+  const pdfName = `receipt-${fileRef}.pdf`;
+  const imageName = `receipt-${fileRef}.jpg`;
 
   if (isNativeApp()) {
     try {
