@@ -1,3 +1,4 @@
+import { documentRef, INVOICE_TITLE } from "@/lib/pos/invoice";
 import { roundMoney } from "@/lib/pos/money";
 import { registerCaption } from "@/lib/pos/register";
 import { isCredit, tendersOf, zFigures } from "@/lib/pos/tender";
@@ -63,6 +64,46 @@ function methodTotals(sale: Sale): Map<PaymentMethod, number> {
   return totals;
 }
 
+/** "2-14" for a register's own Z series, the old shared number otherwise. */
+export function zLabel(report: Pick<ZReport, "number" | "registerNo" | "zSeq">): string {
+  return report.registerNo && typeof report.zSeq === "number" ? `${report.registerNo}-${report.zSeq}` : String(report.number);
+}
+
+function docType(sale: Sale): string {
+  if (sale.invoice) return INVOICE_TITLE[sale.invoice.type];
+  return isCredit(sale) ? "תעודת זיכוי" : "קבלה";
+}
+
+function originalLabel(sale: Sale): string {
+  if (!sale.invoice) return "";
+  if (sale.originalBy === "print") return "הודפס";
+  if (sale.originalBy === "digital") return "נשלח דיגיטלית";
+  return "לא נמסר";
+}
+
+/** Tax documents by series ("2-000001 עד 2-000145"), then older documents by their internal number. */
+function documentRange(list: Sale[]): string {
+  const parts: string[] = [];
+  const bySeries = new Map<number, Sale[]>();
+  const old: number[] = [];
+  for (const sale of list) {
+    if (sale.invoice) bySeries.set(sale.invoice.series, [...(bySeries.get(sale.invoice.series) ?? []), sale]);
+    else old.push(sale.number);
+  }
+  for (const [, group] of [...bySeries.entries()].sort(([a], [b]) => a - b)) {
+    const sorted = [...group].sort((a, b) => (a.invoice?.seq ?? 0) - (b.invoice?.seq ?? 0));
+    const first = sorted[0].invoice?.no ?? "";
+    const last = sorted[sorted.length - 1].invoice?.no ?? "";
+    parts.push(first === last ? first : `${first} עד ${last}`);
+  }
+  if (old.length) {
+    old.sort((a, b) => a - b);
+    const range = old[0] === old[old.length - 1] ? String(old[0]) : `${old[0]} עד ${old[old.length - 1]}`;
+    parts.push(bySeries.size ? `לפני חשבוניות: ${range}` : range);
+  }
+  return parts.join("; ");
+}
+
 function sign(sale: Sale): number {
   return isCredit(sale) ? -1 : 1;
 }
@@ -87,7 +128,7 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
   const cashMoves = input.cashMoves
     .filter((move) => monthOf(move.at) === month)
     .sort((a, b) => a.at.localeCompare(b.at));
-  const zNumber = new Map(input.zReports.map((report) => [report.id, report.number]));
+  const zNumber = new Map(input.zReports.map((report) => [report.id, zLabel(report)]));
 
   const live = docs.filter((sale) => !sale.voided);
   const receipts = live.filter((sale) => !isCredit(sale));
@@ -110,11 +151,14 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     byRate.set(sale.vatRate, row);
   }
 
-  const numberRange = (list: { number: number }[]) => {
-    if (!list.length) return "";
-    const numbers = list.map((item) => item.number).sort((a, b) => a - b);
-    return numbers[0] === numbers[numbers.length - 1] ? String(numbers[0]) : `${numbers[0]} עד ${numbers[numbers.length - 1]}`;
-  };
+  const zRange = zReports.length
+    ? zReports.length === 1
+      ? zLabel(zReports[0])
+      : `${zLabel(zReports[0])} עד ${zLabel(zReports[zReports.length - 1])}`
+    : "";
+  const businessCustomers = receipts.filter((sale) => sale.invoice?.customer?.taxId).length;
+  const withAllocation = live.filter((sale) => sale.invoice?.allocationNo).length;
+  const taxDocs = live.filter((sale) => sale.invoice).length;
 
   const summary: XlsxCell[][] = [
     [{ bold: `ייצוא חודשי לרואה החשבון · ${monthLabel(month)}` }],
@@ -139,10 +183,16 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     ["הנחות ידניות (כבר הורדו)", money(manualTotal)],
     [],
     [{ bold: "מסמכים" }, { bold: "כמות" }, { bold: "מספרים" }],
-    ["קבלות", receipts.length, numberRange(receipts)],
-    ["תעודות זיכוי", credits.length, numberRange(credits)],
-    ["קבלות מבוטלות (לא נכללו בסכומים)", voided.length, numberRange(voided)],
-    ["דוחות Z שנסגרו בחודש", zReports.length, numberRange(zReports)],
+    ["חשבוניות מס קבלה / קבלות", receipts.length, documentRange(receipts)],
+    ["חשבוניות מס זיכוי / תעודות זיכוי", credits.length, documentRange(credits)],
+    ["מבוטלות (לא נכללו בסכומים)", voided.length, documentRange(voided)],
+    ["דוחות Z שנסגרו בחודש", zReports.length, zRange],
+    ...(taxDocs
+      ? ([
+          ["חשבוניות ללקוח עסקי", businessCustomers, ""],
+          ["מסמכים עם מספר הקצאה", withAllocation, ""],
+        ] as XlsxCell[][])
+      : []),
     [],
     [{ bold: "מע״מ לפי שיעור" }, { bold: "כולל מע״מ" }, { bold: "מע״מ" }, { bold: "לפני מע״מ" }],
     ...[...byRate.entries()]
@@ -155,6 +205,7 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
   const notes: string[] = [];
   if (openShift > 0) notes.push(`${openShift} מסמכים מהחודש עדיין במשמרת פתוחה ולא נסגרו ב-Z. הם כלולים בסכומים.`);
   if (input.cashMoves.length >= 200) notes.push("הקופה שומרת רק את 200 תנועות המזומן האחרונות, אז ייתכן שחסרות תנועות ישנות בגיליון תנועות מזומן.");
+  if (taxDocs && taxDocs < live.length) notes.push("חלק מהמסמכים בחודש הם מלפני מעבר הקופה לחשבונית מס קבלה, והם מופיעים במספר הפנימי שלהם.");
   if (byRate.size > 1) notes.push("בחודש הזה יש יותר משיעור מע״מ אחד. הפירוט נמצא בטבלת מע״מ לפי שיעור.");
   if (notes.length) summary.push([], [{ bold: "הערות" }], ...notes.map((note) => [note] as XlsxCell[]));
 
@@ -164,10 +215,10 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     const key = dayOf(sale.createdAt);
     days.set(key, [...(days.get(key) ?? []), sale]);
   }
-  const zByDay = new Map<string, number[]>();
+  const zByDay = new Map<string, string[]>();
   for (const report of zReports) {
     const key = dayOf(report.closedAt);
-    zByDay.set(key, [...(zByDay.get(key) ?? []), report.number]);
+    zByDay.set(key, [...(zByDay.get(key) ?? []), zLabel(report)]);
   }
   const dayKeys = [...new Set([...days.keys(), ...zByDay.keys()])].sort();
   const dailyHeader: XlsxCell[] = ["תאריך", "קבלות", "זיכויים", "מבוטלות", "מכירות כולל מע״מ", "זיכויים כולל מע״מ", "מחזור נטו כולל מע״מ", "מע״מ", "לפני מע״מ", ...methods.map((method) => METHOD_LABEL[method]), "דוחות Z"];
@@ -209,9 +260,15 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     "תאריך",
     "שעה",
     "סוג מסמך",
-    "מספר",
+    "מספר מסמך",
+    "מספר פנימי",
     "סטטוס",
-    "זיכוי לקבלה",
+    "זיכוי למסמך",
+    "לקוח",
+    "ח.פ. / עוסק לקוח",
+    "כתובת לקוח",
+    "מספר הקצאה",
+    "מקור",
     "קופה",
     "קופאי",
     "ערוץ",
@@ -234,10 +291,16 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     return [
       { date: dayOf(sale.createdAt) },
       timeOf(sale.createdAt),
-      isCredit(sale) ? "תעודת זיכוי" : "קבלה",
+      docType(sale),
+      documentRef(sale),
       sale.number,
       sale.voided ? "מבוטלת" : "תקינה",
-      isCredit(sale) && sale.creditOfNumber ? sale.creditOfNumber : "",
+      isCredit(sale) ? (sale.invoice?.creditOfNo ?? (sale.creditOfNumber ? String(sale.creditOfNumber) : "")) : "",
+      sale.invoice?.customer?.name ?? "",
+      sale.invoice?.customer?.taxId ?? "",
+      sale.invoice?.customer?.address ?? "",
+      sale.invoice?.allocationNo ?? "",
+      originalLabel(sale),
       registerCaption(sale.registerNo, sale.registerName),
       sale.cashierName || "",
       sale.channel === "kiosk" ? "קיוסק" : "קופה",
@@ -256,6 +319,7 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
 
   const zHeader: XlsxCell[] = [
     "מספר Z",
+    "מספר Z משותף",
     "תאריך סגירה",
     "שעה",
     "קופה",
@@ -280,10 +344,16 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
     "מזומן שנספר",
     "הפרש",
     "נשאר במגירה",
+    "חשבוניות מס קבלה",
+    "חשבוניות מס זיכוי",
+    "מצטבר מכירות בקופה",
+    "מצטבר זיכויים בקופה",
   ];
   const zRows: XlsxCell[][] = zReports.map((report) => {
     const zMethods = new Map(report.byMethod.map((row) => [row.method, row.total]));
+    const range = (first?: string, last?: string) => (first ? (first === last || !last ? first : `${first} עד ${last}`) : "");
     return [
+      zLabel(report),
       report.number,
       { date: dayOf(report.closedAt) },
       timeOf(report.closedAt),
@@ -309,6 +379,10 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
       money(report.cashCounted),
       money(report.variance),
       money(report.leftInDrawer),
+      range(report.firstDocNo, report.lastDocNo),
+      range(report.firstCreditNo, report.lastCreditNo),
+      typeof report.grandSales === "number" ? money(report.grandSales) : "",
+      typeof report.grandCredits === "number" ? money(report.grandCredits) : "",
     ];
   });
 
@@ -326,8 +400,8 @@ export function buildAccountantData(input: AccountantInput): AccountantData {
   const sheets: XlsxSheet[] = [
     { name: "סיכום", rows: summary, widths: [38, 18, 18, 18], rtl: true },
     { name: "לפי יום", rows: [dailyHeader, ...dailyRows], header: true, rtl: true, widths: [12, 8, 8, 9, 16, 16, 18, 12, 14, ...methods.map(() => 12), 12] },
-    { name: "מסמכים", rows: [docHeader, ...docRows], header: true, rtl: true, widths: [12, 7, 12, 8, 9, 10, 16, 14, 8, 10, 14, 9, 11, 12, 8, ...methods.map(() => 12), 9, 11, 8] },
-    { name: "דוחות Z", rows: [zHeader, ...zRows], header: true, rtl: true, widths: [8, 12, 7, 16, 14, 12, 12, 8, 8, 8, 16, 16, 18, 12, 14, ...methods.map(() => 12), 12, 12, 12, 12, 12, 12, 12, 10, 12] },
+    { name: "מסמכים", rows: [docHeader, ...docRows], header: true, rtl: true, widths: [12, 7, 16, 12, 8, 9, 12, 18, 12, 18, 14, 12, 16, 14, 8, 10, 14, 9, 11, 12, 8, ...methods.map(() => 12), 9, 11, 8] },
+    { name: "דוחות Z", rows: [zHeader, ...zRows], header: true, rtl: true, widths: [9, 9, 12, 7, 16, 14, 12, 12, 8, 8, 8, 16, 16, 18, 12, 14, ...methods.map(() => 12), 12, 12, 12, 12, 12, 12, 12, 10, 12, 22, 22, 16, 16] },
     { name: "תנועות מזומן", rows: [cashHeader, ...cashRows], header: true, rtl: true, widths: [12, 7, 14, 12, 30, 14, 8] },
   ];
 
