@@ -8,6 +8,7 @@ import { cloneSettings, codeForStore, demoExtras, demoKiosk, demoPhoto, demoShel
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
 import { productLocaleFields } from "@/lib/pos/kiosk-i18n";
 import { normalizePrintSettings } from "@/lib/pos/printer";
+import { normalizeSharedPrinters } from "@/lib/pos/printers";
 import { cleanPreOrder, preorderCloudId, preorderSyncMark } from "@/lib/pos/preorder";
 import { cleanPromos } from "@/lib/pos/promo";
 import { saleCloudId } from "@/lib/pos/receipt-link";
@@ -244,6 +245,7 @@ function asSettings(doc: unknown): Settings | null {
     ...(Array.isArray(doc.topShelf) ? { topShelf: cleanTopShelf(doc.topShelf) } : {}),
     ...(Array.isArray(doc.customerSlides) ? { customerSlides: cleanCustomerSlides(doc.customerSlides) } : {}),
     ...(doc.customerScreen === false ? { customerScreen: false as const } : doc.customerScreen === true ? { customerScreen: true as const } : {}),
+    ...(Array.isArray(doc.printers) ? { printers: normalizeSharedPrinters(doc.printers) } : {}),
   };
 }
 

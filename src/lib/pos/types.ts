@@ -376,11 +376,42 @@ export type Settings = BusinessSnapshot & {
   receiptDelivery?: ReceiptDelivery;
   /** Customer-facing second screen. Missing means on, and it stays quiet without a second display. */
   customerScreen?: boolean;
+  /**
+   * Network printers shared by every register and kiosk of the business.
+   * USB printers stay on the device they are plugged into. Missing means none.
+   */
+  printers?: PrinterConfig[];
   /** Idle slideshow for the customer screen. Configured in Back Office. */
   customerSlides?: KioskSlide[];
 };
 
 export type ReceiptDelivery = "print" | "ask" | "digital";
+
+export type PrinterRole = "receipt" | "kitchen" | "z";
+export type PrinterKind = "usb" | "network";
+
+/** One printer. See src/lib/pos/printers.ts. */
+export type PrinterConfig = {
+  id: string;
+  /** Shown in settings and in error messages, for example "קבלות" or "מטבח". */
+  label: string;
+  kind: PrinterKind;
+  /** USB product name. Empty means the first USB printer found. */
+  usbName: string;
+  /** USB device path picked in settings. Preferred while it stays plugged in the same port. */
+  usbPath: string;
+  /** Network printers: IPv4 address or host name, and the raw port (usually 9100). */
+  host: string;
+  port: number;
+  paperMm: 58 | 80;
+  roles: PrinterRole[];
+  /** Kitchen tickets: only lines from these categories. Empty means every category. */
+  categories: string[];
+  /** The cash drawer cable goes into this printer. */
+  drawer: boolean;
+  /** Set on the merged list only: the printer comes from the business, not this device. */
+  shared?: boolean;
+};
 
 export type PunchKind = "in" | "out" | "break-start" | "break-end";
 

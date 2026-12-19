@@ -5,6 +5,7 @@ import { isDocKind, type CloudDoc, type DocKind, type Json } from "@/lib/pos/doc
 import { cleanCustomerSlides } from "@/lib/pos/customer-screen";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
 import { normalizePrintSettings } from "@/lib/pos/printer";
+import { normalizeSharedPrinters } from "@/lib/pos/printers";
 import { cleanPromos } from "@/lib/pos/promo";
 import { cloneSettings, codeForStore } from "@/lib/pos/seed";
 import { applyPunchEdit, cleanPunch, cleanPunches, manualPunch, voidPunchRecord } from "@/lib/pos/timeclock";
@@ -135,6 +136,7 @@ function readSettings(doc: unknown): Settings | null {
     ...(Array.isArray(raw.promos) ? { promos: cleanPromos(raw.promos) } : {}),
     ...(Array.isArray(raw.customerSlides) ? { customerSlides: cleanCustomerSlides(raw.customerSlides) } : {}),
     ...(raw.customerScreen === false ? { customerScreen: false as const } : raw.customerScreen === true ? { customerScreen: true as const } : {}),
+    ...(Array.isArray(raw.printers) ? { printers: normalizeSharedPrinters(raw.printers) } : {}),
   };
 }
 
@@ -275,7 +277,10 @@ export const saveCloudBusiness = createServerFn({ method: "POST" })
     } else if (used.has(code)) {
       throw new Error("המזהה הזה כבר שייך לעסק אחר");
     }
+    // Keep every field the registers wrote (shared printers, shelves, kiosk
+    // options) and change only what the back office form edits.
     const settings: Settings = {
+      ...(existing[0] ? (asObject(existing[0].doc) as Partial<Settings>) : {}),
       ...(previous ?? cloneSettings()),
       businessName: data.businessName,
       ownerName: data.ownerName,

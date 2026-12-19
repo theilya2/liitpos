@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cloneSettings } from "@/lib/pos/seed.ts";
+import { applyDocs, settingsDoc } from "@/lib/pos/docs.ts";
+import { cloneSettings, emptyBranch } from "@/lib/pos/seed.ts";
 import {
   DEFAULT_NET_PORT,
   LEGACY_PRINTER_ID,
@@ -13,8 +14,11 @@ import {
   legacyPrinter,
   normalizePrinter,
   normalizePrinters,
+  normalizeSharedPrinters,
   printerAddress,
   printersFor,
+  sharedPrintersOf,
+  storedPrinter,
   validHost,
   zPrintLines,
   type PrinterConfig,
@@ -195,4 +199,35 @@ test("failure messages name the printer and what to check", () => {
   assert.match(failureText(net, "browser"), /אנדרואיד/);
   assert.match(failureText(printer({ usbName: "TM-T20" }), "no-printer"), /TM-T20/);
   assert.match(failureText(printer(), "no-permission"), /הרשאת USB/);
+});
+
+test("shared network printers reach every device; USB and drawers stay on the register", () => {
+  const kitchen = printer({ id: "k", label: "מטבח", kind: "network", host: "192.168.1.60", roles: ["kitchen"], drawer: true });
+  const usb = printer({ id: "u", kind: "usb", usbName: "TM" });
+  const shared = normalizeSharedPrinters([kitchen, usb]);
+  assert.deepEqual(shared.map((item) => item.id), ["k"]);
+  assert.equal(shared[0].drawer, false);
+  const settings = { ...cloneSettings(), printers: [kitchen] };
+  // A device that never edited its list: the old USB printer plus the shared kitchen printer.
+  const fresh = effectivePrinters(null, settings);
+  assert.deepEqual(fresh.map((item) => [item.id, item.shared === true]), [[LEGACY_PRINTER_ID, false], ["k", true]]);
+  // A device that switched the shared printer off.
+  assert.deepEqual(effectivePrinters(null, settings, ["k"]).map((item) => item.id), [LEGACY_PRINTER_ID]);
+  // A device that already has the same address on its own list keeps its own entry.
+  const own = printer({ id: "mine", kind: "network", host: "192.168.1.60", roles: ["kitchen"] });
+  assert.deepEqual(effectivePrinters([own], settings).map((item) => item.id), ["mine"]);
+  assert.deepEqual(sharedPrintersOf(settings).map((item) => item.shared), [true]);
+  assert.equal("shared" in storedPrinter({ ...kitchen, shared: true }), false);
+  assert.deepEqual(effectivePrinters([usb], { ...cloneSettings() }).map((item) => item.id), ["u"]);
+});
+
+test("shared printers survive the settings sync to another register", () => {
+  const kitchen = printer({ id: "k", label: "מטבח", kind: "network", host: "192.168.1.60", roles: ["kitchen"] });
+  const settings = { ...cloneSettings(), printers: [kitchen, printer({ id: "u" })] };
+  const before = emptyBranch("biz", cloneSettings());
+  const doc = settingsDoc("biz", settings, "2026-12-19T15:00:00.000Z");
+  const applied = applyDocs({ stores: [before], staff: [], activeStoreId: "biz", outbox: [], docs: [JSON.parse(JSON.stringify(doc))] });
+  const synced = applied.stores[0].settings.printers ?? [];
+  assert.deepEqual(synced.map((item) => item.id), ["k"]);
+  assert.equal(synced[0].host, "192.168.1.60");
 });

@@ -1,36 +1,15 @@
 import { formatDiscountAmount } from "@/lib/pos/discount-line";
 import { formatDay, formatILS } from "@/lib/pos/money";
-import { DEFAULT_PRINTER_NAME, normalizePrintSettings, type PaperWidth, type PrintLine } from "@/lib/pos/printer";
+import { DEFAULT_PRINTER_NAME, normalizePrintSettings, type PrintLine } from "@/lib/pos/printer";
 import { formatRegisterTime, registerCaption } from "@/lib/pos/register";
-import { METHOD_LABEL, type Sale, type SaleLine, type Settings, type ZReport } from "@/lib/pos/types";
+import { METHOD_LABEL, type PrinterConfig, type PrinterKind, type PrinterRole, type Sale, type SaleLine, type Settings, type ZReport } from "@/lib/pos/types";
 
 /**
- * Printers attached to one device. Kept on the device, not in the synced
- * business settings, because a USB cable and a network address belong to
- * the register that uses them.
+ * Printers. A USB printer belongs to the device it is plugged into and is kept
+ * on that device. A network printer can be shared: it is stored in the
+ * business settings and every register and kiosk of the business uses it.
  */
-export type PrinterRole = "receipt" | "kitchen" | "z";
-export type PrinterKind = "usb" | "network";
-
-export type PrinterConfig = {
-  id: string;
-  /** Shown in settings and in error messages, for example "קבלות" or "מטבח". */
-  label: string;
-  kind: PrinterKind;
-  /** USB product name. Empty means the first USB printer found. */
-  usbName: string;
-  /** USB device path picked in settings. Preferred while it stays plugged in the same port. */
-  usbPath: string;
-  /** Network printers: IPv4 address or host name, and the raw port (usually 9100). */
-  host: string;
-  port: number;
-  paperMm: PaperWidth;
-  roles: PrinterRole[];
-  /** Kitchen tickets: only lines from these categories. Empty means every category. */
-  categories: string[];
-  /** The cash drawer cable goes into this printer. */
-  drawer: boolean;
-};
+export type { PrinterConfig, PrinterKind, PrinterRole };
 
 export const ROLE_LABEL: Record<PrinterRole, string> = {
   receipt: "קבלות ללקוח",
@@ -127,10 +106,45 @@ export function legacyPrinter(settings: Partial<Settings>): PrinterConfig {
   };
 }
 
-/** Null means "never edited here", so the older single-printer setup applies. */
-export function effectivePrinters(stored: PrinterConfig[] | null | undefined, settings: Partial<Settings>): PrinterConfig[] {
-  if (stored == null) return [legacyPrinter(settings)];
-  return normalizePrinters(stored);
+/**
+ * The business-wide list: network printers only, and never a cash drawer,
+ * because a drawer is plugged into one register.
+ */
+export function normalizeSharedPrinters(raw: unknown): PrinterConfig[] {
+  return normalizePrinters(raw)
+    .filter((printer) => printer.kind === "network")
+    .map((printer) => ({ ...printer, drawer: false }));
+}
+
+function addressKey(printer: PrinterConfig): string {
+  return `${printer.host.toLowerCase()}:${printer.port}`;
+}
+
+/**
+ * What this device prints to: its own printers (null means "never edited
+ * here", so the older single USB printer applies), then the business's shared
+ * network printers, minus the ones this device switched off and any address
+ * the device already has on its own list.
+ */
+export function effectivePrinters(stored: PrinterConfig[] | null | undefined, settings: Partial<Settings>, skipped: string[] = []): PrinterConfig[] {
+  const local = stored == null ? [legacyPrinter(settings)] : normalizePrinters(stored);
+  const localIds = new Set(local.map((printer) => printer.id));
+  const taken = new Set(local.filter((printer) => printer.kind === "network").map(addressKey));
+  const shared = normalizeSharedPrinters(settings.printers ?? [])
+    .filter((printer) => !skipped.includes(printer.id) && !localIds.has(printer.id) && !taken.has(addressKey(printer)))
+    .map((printer) => ({ ...printer, shared: true }));
+  return [...local, ...shared];
+}
+
+/** Shared printers for the settings screen, including the ones this device switched off. */
+export function sharedPrintersOf(settings: Partial<Settings>): PrinterConfig[] {
+  return normalizeSharedPrinters(settings.printers ?? []).map((printer) => ({ ...printer, shared: true }));
+}
+
+/** Strips the runtime marker before a printer is stored. */
+export function storedPrinter(printer: PrinterConfig): PrinterConfig {
+  const { shared: _shared, ...rest } = printer;
+  return rest;
 }
 
 export function printersFor(role: PrinterRole, printers: PrinterConfig[]): PrinterConfig[] {
