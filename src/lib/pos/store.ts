@@ -53,6 +53,7 @@ import {
   type SeriesGate,
 } from "@/lib/pos/invoice";
 import { withPrintSettings } from "@/lib/pos/printer";
+import { normalizeSharedPrinters } from "@/lib/pos/printers";
 import { isReceiptToken, newReceiptToken } from "@/lib/pos/receipt-link";
 import { applyPunchEdit, cleanPunches, clockByPin, manualPunch, voidPunchRecord } from "@/lib/pos/timeclock";
 import { cleanEndpoint } from "@/lib/pos/terminal";
@@ -1025,6 +1026,7 @@ export const usePos = create<PosState>()(
           if (patch.topShelf !== undefined) next.topShelf = cleanTopShelf(patch.topShelf);
           if (patch.customerSlides !== undefined) next.customerSlides = cleanCustomerSlides(patch.customerSlides);
           if (patch.customerScreen !== undefined) next.customerScreen = patch.customerScreen !== false;
+          if (patch.printers !== undefined) next.printers = normalizeSharedPrinters(patch.printers);
           if (patch.logo !== undefined) {
             const logo = patch.logo;
             next.logo = logo && logo.startsWith("data:image/") && logo.length <= 150_000 ? logo : null;

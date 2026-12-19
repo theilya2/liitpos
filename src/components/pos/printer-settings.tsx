@@ -10,6 +10,8 @@ import {
   ROLE_LABEL,
   effectivePrinters,
   newPrinterId,
+  sharedPrintersOf,
+  storedPrinter,
   printerAddress,
   validHost,
   validPort,
@@ -41,6 +43,7 @@ function blankPrinter(existing: PrinterConfig[]): PrinterConfig {
     roles: hasReceipt ? ["kitchen"] : ["receipt"],
     categories: [],
     drawer: !existing.some((printer) => printer.drawer) && !hasReceipt,
+    shared: hasReceipt,
   };
 }
 
@@ -52,9 +55,14 @@ export function PrinterSettings() {
   const settings = usePos((state) => state.settings);
   const updateSettings = usePos((state) => state.updateSettings);
   const stored = usePrinters((state) => state.stored);
+  const skipped = usePrinters((state) => state.skipped);
   const health = usePrinters((state) => state.health);
   const save = usePrinters((state) => state.save);
-  const printers = useMemo(() => effectivePrinters(stored, settings), [stored, settings]);
+  const setSkipped = usePrinters((state) => state.setSkipped);
+  const local = useMemo(() => effectivePrinters(stored, { ...settings, printers: [] }), [stored, settings]);
+  const shared = useMemo(() => sharedPrintersOf(settings), [settings]);
+  const inUse = useMemo(() => effectivePrinters(stored, settings, skipped), [stored, settings, skipped]);
+  const all = [...local, ...shared];
   const [editing, setEditing] = useState<PrinterConfig | null>(null);
   const [testing, setTesting] = useState("");
   const [notes, setNotes] = useState<Record<string, { ok: boolean; text: string }>>({});
@@ -72,15 +80,30 @@ export function PrinterSettings() {
     updateSettings({ receiptDelivery: next, autoPrint: next === "print" });
   }
 
-  function store(next: PrinterConfig) {
-    const others = printers.filter((printer) => printer.id !== next.id).map((printer) => (next.drawer ? { ...printer, drawer: false } : printer));
-    const index = printers.findIndex((printer) => printer.id === next.id);
-    const list = index === -1 ? [...others, next] : [...others.slice(0, index), next, ...others.slice(index)];
-    save(list);
+  function upsert(list: PrinterConfig[], next: PrinterConfig): PrinterConfig[] {
+    const index = list.findIndex((printer) => printer.id === next.id);
+    if (index === -1) return [...list, next];
+    return list.map((printer) => (printer.id === next.id ? next : printer));
   }
 
-  function remove(id: string) {
-    save(printers.filter((printer) => printer.id !== id));
+  /** A shared printer goes to the business settings, the rest stay on this device. */
+  function store(next: PrinterConfig) {
+    const clean = storedPrinter(next);
+    const wasLocal = local.some((printer) => printer.id === next.id);
+    const wasShared = shared.some((printer) => printer.id === next.id);
+    if (next.shared) {
+      updateSettings({ printers: upsert(shared.map(storedPrinter), { ...clean, drawer: false }) });
+      if (wasLocal) save(local.filter((printer) => printer.id !== next.id));
+      return;
+    }
+    const others = local.map((printer) => (next.drawer ? { ...printer, drawer: false } : printer));
+    save(upsert(others, clean));
+    if (wasShared) updateSettings({ printers: shared.filter((printer) => printer.id !== next.id).map(storedPrinter) });
+  }
+
+  function remove(printer: PrinterConfig) {
+    if (printer.shared) updateSettings({ printers: shared.filter((item) => item.id !== printer.id).map(storedPrinter) });
+    else save(local.filter((item) => item.id !== printer.id));
   }
 
   async function test(printer: PrinterConfig) {
@@ -91,14 +114,54 @@ export function PrinterSettings() {
     setTesting("");
   }
 
-  const noReceipt = printers.length > 0 && !printers.some((printer) => printer.roles.includes("receipt"));
+  const noReceipt = !inUse.some((printer) => printer.roles.includes("receipt"));
+
+  function card(printer: PrinterConfig) {
+    const last = health[printer.id];
+    const note = notes[printer.id];
+    const off = printer.shared === true && skipped.includes(printer.id);
+    return (
+      <li key={printer.id} className="space-y-2 rounded-xl bg-paper p-3 ring-1 ring-line">
+        <div className="min-w-0">
+          <p className="text-base font-semibold">{printer.label}</p>
+          <p className="text-sm text-muted" dir="auto">
+            {printerAddress(printer)} · {printer.paperMm} מ״מ{printer.drawer ? " · מגירה" : ""}
+          </p>
+          <p className="text-sm">{printer.roles.length ? printer.roles.map((role) => ROLE_LABEL[role]).join(" · ") : "לא מדפיסה כלום עדיין"}</p>
+        </div>
+        {printer.shared ? (
+          <SettingSwitch
+            label="בשימוש בקופה הזו"
+            hint={off ? "הקופה הזו לא מדפיסה אליה. שאר הקופות כן." : undefined}
+            checked={!off}
+            onChange={(next) => setSkipped(printer.id, !next)}
+          />
+        ) : null}
+        {note ? (
+          <p className={`text-sm ${note.ok ? "text-muted" : "text-copper"}`}>{note.text}</p>
+        ) : last && !last.ok ? (
+          <p className="text-sm text-copper">
+            {formatTime(last.at)}: {last.message}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" disabled={testing === printer.id} onClick={() => void test(printer)} className="min-h-12 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-line disabled:opacity-50">
+            {testing === printer.id ? "מדפיסים…" : "הדפסת ניסיון"}
+          </button>
+          <button type="button" onClick={() => setEditing(printer)} className="min-h-12 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-line">
+            עריכה
+          </button>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <section className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
       <div>
         <h2 className="text-base font-semibold">מדפסות והדפסה</h2>
         <p className="mt-1 text-sm text-pretty text-muted">
-          לכל קופה אפשר לחבר כמה מדפסות, ב-USB או ברשת, ולבחור מה כל אחת מדפיסה. הרשימה נשמרת בקופה הזו בלבד.
+          לכל קופה אפשר לחבר כמה מדפסות, ב-USB או ברשת, ולבחור מה כל אחת מדפיסה. מדפסת רשת אפשר לשתף עם כל הקופות בעסק.
         </p>
       </div>
       <div>
@@ -129,47 +192,22 @@ export function PrinterSettings() {
       />
 
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">המדפסות של הקופה הזו</h3>
-        {printers.length === 0 ? (
-          <p className="rounded-xl bg-paper p-3 text-sm text-muted ring-1 ring-line">אין מדפסות. קבלות ייפתחו בחלון ההדפסה של המערכת.</p>
+        <h3 className="text-sm font-semibold">מדפסות של הקופה הזו</h3>
+        <p className="text-sm text-muted">מדפסות USB, ומדפסות רשת שרק הקופה הזו משתמשת בהן.</p>
+        {local.length === 0 ? (
+          <p className="rounded-xl bg-paper p-3 text-sm text-muted ring-1 ring-line">אין מדפסות שמחוברות רק לקופה הזו.</p>
         ) : (
-          <ul className="space-y-2">
-            {printers.map((printer) => {
-              const last = health[printer.id];
-              const note = notes[printer.id];
-              return (
-                <li key={printer.id} className="space-y-2 rounded-xl bg-paper p-3 ring-1 ring-line">
-                  <div className="min-w-0">
-                    <p className="text-base font-semibold">{printer.label}</p>
-                    <p className="text-sm text-muted" dir="auto">
-                      {printerAddress(printer)} · {printer.paperMm} מ״מ{printer.drawer ? " · מגירה" : ""}
-                    </p>
-                    <p className="text-sm">
-                      {printer.roles.length ? printer.roles.map((role) => ROLE_LABEL[role]).join(" · ") : "לא מדפיסה כלום עדיין"}
-                    </p>
-                  </div>
-                  {note ? (
-                    <p className={`text-sm ${note.ok ? "text-muted" : "text-copper"}`}>{note.text}</p>
-                  ) : last && !last.ok ? (
-                    <p className="text-sm text-copper">
-                      {formatTime(last.at)}: {last.message}
-                    </p>
-                  ) : null}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button type="button" disabled={testing === printer.id} onClick={() => void test(printer)} className="min-h-12 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-line disabled:opacity-50">
-                      {testing === printer.id ? "מדפיסים…" : "הדפסת ניסיון"}
-                    </button>
-                    <button type="button" onClick={() => setEditing(printer)} className="min-h-12 rounded-xl bg-surface px-3 text-sm font-medium ring-1 ring-line">
-                      עריכה
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <ul className="space-y-2">{local.map(card)}</ul>
+        )}
+        <h3 className="pt-2 text-sm font-semibold">מדפסות משותפות לכל הקופות בעסק</h3>
+        <p className="text-sm text-muted">מדפסת רשת שמגדירים כאן פעם אחת מגיעה לכל הקופות והקיוסקים של העסק בסנכרון הבא.</p>
+        {shared.length === 0 ? (
+          <p className="rounded-xl bg-paper p-3 text-sm text-muted ring-1 ring-line">אין עדיין מדפסות משותפות.</p>
+        ) : (
+          <ul className="space-y-2">{shared.map(card)}</ul>
         )}
         {noReceipt ? <p className="text-sm text-copper">אף מדפסת לא מסומנת לקבלות, אז קבלות ייפתחו בחלון ההדפסה של המערכת.</p> : null}
-        <button type="button" onClick={() => setEditing(blankPrinter(printers))} className="min-h-12 w-full rounded-xl bg-pine px-3 text-sm font-semibold text-pine-ink">
+        <button type="button" onClick={() => setEditing(blankPrinter(all))} className="min-h-12 w-full rounded-xl bg-pine px-3 text-sm font-semibold text-pine-ink">
           הוספת מדפסת
         </button>
         {native ? null : (
@@ -183,14 +221,14 @@ export function PrinterSettings() {
         <PrinterEditor
           key={editing.id}
           initial={editing}
-          isNew={!printers.some((printer) => printer.id === editing.id)}
+          isNew={!all.some((printer) => printer.id === editing.id)}
           onClose={() => setEditing(null)}
           onSave={(next) => {
             store(next);
             setEditing(null);
           }}
           onDelete={() => {
-            remove(editing.id);
+            remove(editing);
             setEditing(null);
           }}
         />
@@ -258,9 +296,9 @@ function PrinterEditor({
       if (!validHost(host)) return "כתובת המדפסת לא תקינה. כותבים כתובת IP כמו 192.168.1.50.";
       const port = Number(portText.trim());
       if (!validPort(port)) return "הפורט צריך להיות מספר בין 1 ל-65535. ברוב המדפסות זה 9100.";
-      return { ...draft, label, host, port, usbName: "", usbPath: "" };
+      return { ...draft, label, host, port, usbName: "", usbPath: "", drawer: draft.shared ? false : draft.drawer };
     }
-    return { ...draft, label, host: "", port: DEFAULT_NET_PORT };
+    return { ...draft, label, host: "", port: DEFAULT_NET_PORT, shared: false };
   }
 
   async function testDraft() {
@@ -404,8 +442,14 @@ function PrinterEditor({
                 className="h-12 w-full rounded-xl bg-paper px-3 tabular-nums ring-1 ring-line"
               />
             </label>
+            <SettingSwitch
+              label="משותפת לכל הקופות בעסק"
+              hint={draft.shared ? "כל הקופות והקיוסקים של העסק ישתמשו בה." : "רק הקופה הזו תשתמש בה."}
+              checked={draft.shared === true}
+              onChange={(next) => patch({ shared: next, ...(next ? { drawer: false } : {}) })}
+            />
             <p className="text-sm text-muted">
-              המדפסת והקופה צריכות להיות באותה רשת. ברוב המדפסות מחזיקים את כפתור FEED בזמן ההדלקה, ונדפס דף עם הכתובת. כדאי לקבוע לה כתובת קבועה בנתב.
+              המדפסת והקופות צריכות להיות באותה רשת. ברוב המדפסות מחזיקים את כפתור FEED בזמן ההדלקה, ונדפס דף עם הכתובת. כדאי לקבוע לה כתובת קבועה בנתב.
             </p>
             {netAvailable ? null : <p className="text-sm text-copper">מדפסת רשת עובדת רק באפליקציית האנדרואיד. בדפדפן אי אפשר להדפיס אליה.</p>}
           </div>
@@ -453,12 +497,16 @@ function PrinterEditor({
           </div>
         ) : null}
 
-        <SettingSwitch
-          label="מגירת הכסף מחוברת למדפסת הזו"
-          hint="רק מדפסת אחת פותחת את המגירה."
-          checked={draft.drawer}
-          onChange={(next) => patch({ drawer: next })}
-        />
+        {draft.kind === "network" && draft.shared ? (
+          <p className="text-sm text-muted">מגירת כסף מחברים רק למדפסת של קופה אחת, לא למדפסת משותפת.</p>
+        ) : (
+          <SettingSwitch
+            label="מגירת הכסף מחוברת למדפסת הזו"
+            hint="רק מדפסת אחת בקופה פותחת את המגירה."
+            checked={draft.drawer}
+            onChange={(next) => patch({ drawer: next })}
+          />
+        )}
 
         {error ? <p className="text-sm text-copper">{error}</p> : null}
         {note ? <p className={`text-sm ${note.ok ? "text-muted" : "text-copper"}`}>{note.text}</p> : null}
