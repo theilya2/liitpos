@@ -42,10 +42,13 @@ function Overlay({
   title,
   onClose,
   footer,
+  dismissOnBackdrop = true,
   children,
 }: {
   title: string;
   onClose: () => void;
+  /** Tap outside closes. Off for the pay sheet, where a stray touch must not drop a payment in progress. */
+  dismissOnBackdrop?: boolean;
   /** Main actions. They stay pinned under the scrolling content, so the cashier never scrolls to finish. */
   footer?: ReactNode;
   children: ReactNode;
@@ -54,7 +57,13 @@ function Overlay({
   const titleId = useId();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center" role="presentation">
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center"
+      role="presentation"
+      onClick={(event) => {
+        if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         ref={ref}
         role="dialog"
@@ -455,6 +464,7 @@ function PaySheet({ onClose, onDone, seed }: { onClose: () => void; onDone: (sal
     <Overlay
       title="תשלום"
       footer={footer}
+      dismissOnBackdrop={false}
       onClose={() => {
         abortRef.current?.abort();
         onClose();

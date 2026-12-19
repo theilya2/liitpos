@@ -158,7 +158,7 @@ export function ProductFormDialog({
         }}
         className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-4 sm:rounded-3xl"
       >
-        <h2 id="product-title" className="text-lg font-semibold">
+        <h2 id="product-title" className="min-h-12 pe-14 text-lg font-semibold leading-[3rem]">
           {draft.id ? "עריכת מוצר" : "מוצר חדש"}
         </h2>
         <div className="mt-4 space-y-3">

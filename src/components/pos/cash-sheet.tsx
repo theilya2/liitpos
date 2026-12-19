@@ -23,6 +23,7 @@ export function CashSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalFrame
+        showClose={false}
       onClose={onClose}
       label="תנועת מזומן"
         onSubmit={(event) => {

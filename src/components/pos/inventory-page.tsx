@@ -196,7 +196,7 @@ export function InventoryPage() {
             }}
             className="w-full max-w-lg rounded-t-3xl bg-surface p-4 sm:rounded-3xl"
           >
-            <h2 className="text-lg font-semibold">{picked.name}</h2>
+            <h2 className="min-h-12 pe-14 text-lg font-semibold leading-[3rem]">{picked.name}</h2>
             <p className="text-sm text-muted">עכשיו במלאי: {picked.stock}</p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(

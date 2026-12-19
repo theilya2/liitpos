@@ -218,7 +218,7 @@ export function ManagePage() {
               setDraft(null);
             }}
           >
-            <h2 className="text-lg font-semibold">{staff.some((user) => user.id === draft.id) ? `עריכת ${draft.name || "משתמש"}` : "משתמש חדש"}</h2>
+            <h2 className="min-h-12 pe-14 text-lg font-semibold leading-[3rem]">{staff.some((user) => user.id === draft.id) ? `עריכת ${draft.name || "משתמש"}` : "משתמש חדש"}</h2>
             <label className="mt-3 block">
               <span className="mb-1 block text-sm text-muted">שם</span>
               <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="h-12 w-full rounded-xl bg-paper px-3 ring-1 ring-line" />
