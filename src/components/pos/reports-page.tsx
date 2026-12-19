@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AccountantExport } from "@/components/pos/accountant-export";
 import { AttendanceReport } from "@/components/pos/attendance-report";
 import { CashSheet } from "@/components/pos/cash-sheet";
 import { PageHeader } from "@/components/pos/shell";
@@ -293,6 +294,7 @@ export function ReportsPage() {
             </ul>
           )}
         </section>
+        {manager ? <AccountantExport /> : null}
         <AttendanceReport
           punches={punches}
           staff={staff}
