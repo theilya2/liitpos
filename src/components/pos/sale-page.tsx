@@ -12,7 +12,7 @@ import { SendReceipt } from "@/components/pos/send-sms";
 import { creditBlocker, findCredit, lookupCredit, normalizeCreditCode, selectCredits } from "@/lib/pos/credits";
 import { setCustomerPhase } from "@/lib/pos/customer-display";
 import { receiptDeliveryOf, saleHasCash } from "@/lib/pos/printer";
-import { confirmReceipt, deliverPrint, pulseDrawer } from "@/lib/pos/receipt-io";
+import { confirmReceipt, deliverPrint, pulseDrawer, sendKitchenTickets } from "@/lib/pos/receipt-io";
 import { formatDiscountAmount, manualDiscountRow } from "@/lib/pos/discount-line";
 import { formatILS, formatWhen, moneyFromPad, pushMoneyKey, roundCash, roundMoney } from "@/lib/pos/money";
 import { SyncIndicator } from "@/components/pos/cloud-bar";
@@ -661,6 +661,7 @@ function DoneSheet({ sale, onClose }: { sale: Sale; onClose: () => void }) {
       void confirmReceipt(sale);
       return;
     }
+    void sendKitchenTickets(sale);
     if (saleHasCash(sale) && usePos.getState().settings.openDrawer !== false) {
       usePos.getState().openDrawer();
       void pulseDrawer();

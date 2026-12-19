@@ -23,7 +23,8 @@ import org.json.JSONObject;
 
 /**
  * USB ESC/POS output. Selection matches pickPrinter in src/lib/pos/printer.ts:
- * product name (default "Default"), then the first printer, else the caller
+ * the device path picked in settings while it is connected, then the product
+ * name (default "Default"), then the first printer, else the caller
  * falls back to the system print dialog. The permission dialog is shown once
  * per printer unless Settings asks again.
  */
@@ -110,9 +111,9 @@ final class UsbPrinters {
                 JSONObject job = new JSONObject(json == null ? "{}" : json);
                 id = job.optString("id", "");
                 synchronized (ioLock) {
-                    UsbDevice device = resolve(job.optString("printerName", "Default"));
+                    UsbDevice device = resolve(job.optString("usbDevice", ""), job.optString("printerName", "Default"), job.optBoolean("strictName", false));
                     if (device == null) {
-                        emitPrint(id, "fallback", "no-printer");
+                        emitPrint(id, "fallback", missingReason(job.optString("usbDevice", ""), job.optString("printerName", "Default"), job.optBoolean("strictName", false)));
                         return;
                     }
                     byte[] payload = ReceiptBitmap.encode(job);
@@ -137,7 +138,7 @@ final class UsbPrinters {
                 id = job.optString("id", "");
                 String status = "unavailable";
                 synchronized (ioLock) {
-                    UsbDevice device = resolve(job.optString("printerName", "Default"));
+                    UsbDevice device = resolve(job.optString("usbDevice", ""), job.optString("printerName", "Default"), job.optBoolean("strictName", false));
                     byte[] payload = new byte[] {0x1b, 0x40, 0x1b, 0x70, 0x00, 0x19, (byte) 0xfa};
                     if (device != null && write(device, payload)) status = "sent";
                 }
@@ -161,6 +162,32 @@ final class UsbPrinters {
         }).start();
     }
 
+    /** A device path picked in settings wins while that device is still plugged in. */
+    private UsbDevice resolve(String path, String preferred, boolean strictName) {
+        UsbDevice exact = findByPath(path);
+        if (exact != null && strictName && !sameName(exact, preferred)) exact = null;
+        if (exact == null && strictName) exact = named(preferred);
+        if (exact != null && usb != null) {
+            if (usb.hasPermission(exact)) return exact;
+            if (!asked(exact) && requestOnce(exact)) return exact;
+            return null;
+        }
+        // With several printers on one register, a named printer that is
+        // unplugged must not send its tickets to another printer.
+        if (strictName) return null;
+        return resolve(preferred);
+    }
+
+    /** Why resolve found nothing: a matching printer without permission, or no printer at all. */
+    private String missingReason(String path, String preferred, boolean strictName) {
+        if (usb == null) return "no-printer";
+        UsbDevice device = findByPath(path);
+        if (device != null && strictName && !sameName(device, preferred)) device = null;
+        if (device == null) device = strictName ? named(preferred) : pick(preferred);
+        if (device != null && !usb.hasPermission(device)) return "no-permission";
+        return "no-printer";
+    }
+
     private UsbDevice resolve(String preferred) {
         if (usb == null) return null;
         UsbDevice chosen = pick(preferred);
@@ -176,6 +203,19 @@ final class UsbPrinters {
         }
         chosen = pick(preferred);
         if (chosen != null && usb.hasPermission(chosen)) return chosen;
+        return null;
+    }
+
+    private static boolean sameName(UsbDevice device, String preferred) {
+        String wanted = preferred == null ? "" : preferred.trim().toLowerCase(Locale.ROOT);
+        String name = device.getProductName();
+        return !wanted.isEmpty() && name != null && name.trim().toLowerCase(Locale.ROOT).equals(wanted);
+    }
+
+    private UsbDevice named(String preferred) {
+        for (UsbDevice device : sorted()) {
+            if (sameName(device, preferred)) return device;
+        }
         return null;
     }
 

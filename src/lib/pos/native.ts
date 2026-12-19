@@ -47,6 +47,8 @@ type NativeBridge = {
   printReceiptUsb?: (json: string) => void;
   requestUsbPermission?: (deviceName: string) => void;
   pulseDrawerUsb?: (json: string) => void;
+  printReceiptNet?: (json: string) => void;
+  pulseDrawerNet?: (json: string) => void;
   shareCachedFile?: (name: string, base64: string, mime: string, text: string, title: string) => void;
   sendSms?: (number: string, body: string) => void;
   setLockTask?: (enabled: boolean) => void;
@@ -340,6 +342,19 @@ export function requestUsbPermission(deviceName: string) {
 
 export function pulseDrawerUsb(json: string) {
   bridge()?.pulseDrawerUsb?.(json);
+}
+
+/** Raw TCP to a network printer. Only the Android app can open a socket; a browser cannot. */
+export function hasNetPrint(): boolean {
+  return typeof bridge()?.printReceiptNet === "function";
+}
+
+export function printReceiptNet(json: string) {
+  bridge()?.printReceiptNet?.(json);
+}
+
+export function pulseDrawerNet(json: string) {
+  bridge()?.pulseDrawerNet?.(json);
 }
 
 export function shareCachedFile(name: string, base64: string, mime: string, text: string, title: string) {

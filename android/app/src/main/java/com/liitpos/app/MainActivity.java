@@ -29,6 +29,7 @@ import org.json.JSONObject;
 public class MainActivity extends BridgeActivity {
     private static final String PREFS = "liitpos";
     private UsbPrinters usbPrinters;
+    private NetworkPrinters networkPrinters;
     private UpdateInstaller updater;
     private boolean lockWanted;
     private String lastUpdateDetail = "";
@@ -40,12 +41,14 @@ public class MainActivity extends BridgeActivity {
         lockWanted = prefs().getBoolean("lockWanted", false);
         updater = new UpdateInstaller(this);
         updater.register();
-        usbPrinters = new UsbPrinters(this, (event, detail) -> {
+        UsbPrinters.Emitter emitter = (event, detail) -> {
             WebView webView = getBridge().getWebView();
             String script = "window.dispatchEvent(new CustomEvent(" + JSONObject.quote(event) + ",{detail:" + detail + "}))";
             webView.post(() -> webView.evaluateJavascript(script, null));
-        });
+        };
+        usbPrinters = new UsbPrinters(this, emitter);
         usbPrinters.register();
+        networkPrinters = new NetworkPrinters(emitter);
     }
 
     @Override
@@ -265,6 +268,16 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void pulseDrawerUsb(String json) {
             if (usbPrinters != null) usbPrinters.pulseAsync(json);
+        }
+
+        @JavascriptInterface
+        public void printReceiptNet(String json) {
+            if (networkPrinters != null) networkPrinters.printAsync(json);
+        }
+
+        @JavascriptInterface
+        public void pulseDrawerNet(String json) {
+            if (networkPrinters != null) networkPrinters.pulseAsync(json);
         }
 
         @JavascriptInterface

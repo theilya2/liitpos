@@ -4,7 +4,7 @@ import { receiptPlainText } from "@/components/pos/receipt";
 import { documentHeading, documentRef } from "@/lib/pos/invoice";
 import { pulseCashDrawer } from "@/lib/pos/drawer";
 import {
-  buildReceiptJob,
+  printableLines,
   jpegToPdf,
   normalizePrintSettings,
   receiptPrintLines,
@@ -15,18 +15,37 @@ import {
   type UsbPrinterInfo,
 } from "@/lib/pos/printer";
 import {
+  LEGACY_PRINTER_ID,
+  ROLE_LABEL,
+  drawerPrinter,
+  failureText,
+  goesToKitchen,
+  kitchenLinesFor,
+  kitchenTicketLines,
+  printerAddress,
+  printersFor,
+  zPrintLines,
+  type PrinterConfig,
+} from "@/lib/pos/printers";
+import { devicePrinters, usePrinters } from "@/lib/pos/printer-store";
+import {
+  hasNetPrint,
   hasUsbPrint,
   isNativeApp,
   listUsbPrintersRaw,
+  printReceiptNet,
   printReceiptUsb,
+  pulseDrawerNet,
   pulseDrawerUsb,
   requestUsbPermission,
   shareCachedFile,
 } from "@/lib/pos/native";
-import { usePos } from "@/lib/pos/store";
-import type { Sale } from "@/lib/pos/types";
+import { pushToast } from "@/components/pos/toasts";
+import { currentUser, usePos } from "@/lib/pos/store";
+import type { Sale, ZReport } from "@/lib/pos/types";
 
 const started = new Set<string>();
+const kitchenStarted = new Set<string>();
 
 type PrintDetail = { id?: string; status?: string; reason?: string };
 type DrawerDetail = { id?: string; status?: string };
@@ -81,13 +100,39 @@ export function askUsbPermission(deviceName: string): Promise<boolean> {
   return pending.then((detail) => detail?.granted === true);
 }
 
-async function sendUsb(job: ReceiptJob): Promise<"usb" | "fallback"> {
-  if (!hasUsbPrint()) return "fallback";
-  const id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const pending = bridgeDetail<PrintDetail>("liitpos-print", (detail) => detail?.id === id, 50_000);
-  printReceiptUsb(JSON.stringify({ ...job, id }));
+type SendResult = { ok: boolean; reason: string };
+
+function jobId(prefix: string): string {
+  return `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function jobFor(printer: PrinterConfig, lines: PrintLine[], kick: boolean): ReceiptJob {
+  return {
+    printerName: printer.kind === "usb" ? printer.usbName : "",
+    paperMm: printer.paperMm,
+    kickDrawer: kick,
+    lines,
+    ...(printer.kind === "usb" && printer.usbPath ? { usbDevice: printer.usbPath } : {}),
+    // Named printers added in the list never fall back to another USB printer.
+    ...(printer.kind === "usb" && printer.usbName && printer.id !== LEGACY_PRINTER_ID ? { strictName: true } : {}),
+    ...(printer.kind === "network" ? { host: printer.host, port: printer.port } : {}),
+  };
+}
+
+/** One job to one printer. Never throws; the reason feeds failureText. */
+async function sendToPrinter(printer: PrinterConfig, lines: PrintLine[], kick: boolean): Promise<SendResult> {
+  const network = printer.kind === "network";
+  if (network ? !hasNetPrint() : !hasUsbPrint()) return { ok: false, reason: "browser" };
+  const id = jobId("p");
+  const pending = bridgeDetail<PrintDetail>("liitpos-print", (detail) => detail?.id === id, network ? 25_000 : 50_000);
+  const json = JSON.stringify({ ...jobFor(printer, lines, kick), id });
+  if (network) printReceiptNet(json);
+  else printReceiptUsb(json);
   const detail = await pending;
-  return detail?.status === "usb" ? "usb" : "fallback";
+  const ok = detail?.status === (network ? "network" : "usb");
+  const reason = ok ? "ok" : detail?.reason || "timeout";
+  usePrinters.getState().report(printer.id, ok, ok ? "" : failureText(printer, reason));
+  return { ok, reason };
 }
 
 async function waitForPaint(): Promise<void> {
@@ -96,31 +141,139 @@ async function waitForPaint(): Promise<void> {
   });
 }
 
+function currentPrinters(): PrinterConfig[] {
+  return devicePrinters(usePos.getState().settings);
+}
+
+/** Staff see print problems at once. The kiosk screen faces customers, so it only records them. */
+function warn(text: string, quiet: boolean, retry?: () => void) {
+  if (quiet) return;
+  pushToast(text, retry ? { actionLabel: "שוב", onAction: retry, ttl: 9000 } : { ttl: 7000 });
+}
+
+async function pulseOn(printer: PrinterConfig): Promise<boolean> {
+  const network = printer.kind === "network";
+  if (network ? !hasNetPrint() : !hasUsbPrint()) return false;
+  const id = jobId("d");
+  const pending = bridgeDetail<DrawerDetail>("liitpos-drawer", (detail) => detail?.id === id, 20_000);
+  const job = jobFor(printer, [], false);
+  const json = JSON.stringify({ id, printerName: job.printerName, usbDevice: job.usbDevice, strictName: job.strictName, host: job.host, port: job.port });
+  if (network) pulseDrawerNet(json);
+  else pulseDrawerUsb(json);
+  const detail = await pending;
+  return detail?.status === "sent";
+}
+
 export async function pulseDrawer(): Promise<"sent" | "unavailable"> {
-  if (hasUsbPrint()) {
-    const prefs = normalizePrintSettings(usePos.getState().settings);
-    const id = `d${Date.now().toString(36)}`;
-    const pending = bridgeDetail<DrawerDetail>("liitpos-drawer", (detail) => detail?.id === id, 20_000);
-    pulseDrawerUsb(JSON.stringify({ id, printerName: prefs.printerName }));
-    const detail = await pending;
-    if (detail?.status === "sent") return "sent";
-  }
+  const printer = drawerPrinter(currentPrinters());
+  if (printer && (await pulseOn(printer))) return "sent";
   return pulseCashDrawer();
 }
 
-/** Print one receipt. USB named Default, then the first USB printer, then the system dialog. */
+/**
+ * Print one receipt. Tries each printer marked for receipts in order, so a
+ * second one is a backup. When none prints, the system print dialog opens.
+ */
 export async function deliverPrint(given: Sale, options: { kick?: boolean } = {}): Promise<"usb" | "system"> {
   const settings = usePos.getState().settings;
-  const kick = options.kick === true;
+  const kick = options.kick === true && normalizePrintSettings(settings).openDrawer;
   // Use the stored copy, so a second print of the same sale is marked העתק.
   const sale = usePos.getState().sales.find((item) => item.id === given.id) ?? given;
   usePos.getState().queuePrint(sale);
-  const usb = await sendUsb(buildReceiptJob(sale, settings, kick));
-  if (usb === "usb") return "usb";
+  const printers = currentPrinters();
+  const drawer = drawerPrinter(printers);
+  const lines = printableLines(sale);
+  const failures: string[] = [];
+  for (const printer of printersFor("receipt", printers)) {
+    const kickHere = kick && drawer?.id === printer.id;
+    const result = await sendToPrinter(printer, lines, kickHere);
+    if (result.ok) {
+      if (kick && !kickHere) await pulseDrawer();
+      return "usb";
+    }
+    if (result.reason !== "browser") failures.push(failureText(printer, result.reason));
+  }
+  if (failures.length) warn(`${failures[0]} נפתחה הדפסת המערכת.`, sale.channel === "kiosk");
   if (kick) await pulseDrawer();
   await waitForPaint();
   window.print();
   return "system";
+}
+
+function categoryLookup(): (productId: string | null) => string | null {
+  const byId = new Map(usePos.getState().products.map((product) => [product.id, product.categoryId]));
+  return (productId) => (productId ? (byId.get(productId) ?? null) : null);
+}
+
+export type KitchenResult = { sent: string[]; failed: string[] };
+
+/**
+ * Kitchen tickets for an order that goes to the kitchen screen: one ticket per
+ * kitchen printer, with only the lines from that printer's categories.
+ * Runs once per sale; `reprint` sends again and marks the ticket.
+ */
+export async function sendKitchenTickets(given: Sale, options: { reprint?: boolean; only?: string[] } = {}): Promise<KitchenResult> {
+  const sale = usePos.getState().sales.find((item) => item.id === given.id) ?? given;
+  const result: KitchenResult = { sent: [], failed: [] };
+  if (!goesToKitchen(sale)) return result;
+  if (!options.reprint) {
+    if (kitchenStarted.has(sale.id)) return result;
+    kitchenStarted.add(sale.id);
+  }
+  const categoryOf = categoryLookup();
+  const targets = printersFor("kitchen", currentPrinters()).filter((printer) => !options.only || options.only.includes(printer.id));
+  const failed: PrinterConfig[] = [];
+  const messages: string[] = [];
+  await Promise.all(
+    targets.map(async (printer) => {
+      const lines = kitchenLinesFor(sale, printer, categoryOf);
+      if (!lines.length) return;
+      const sent = await sendToPrinter(printer, kitchenTicketLines(sale, lines, printer.label, options.reprint === true), false);
+      if (sent.ok) result.sent.push(printer.label);
+      else {
+        failed.push(printer);
+        messages.push(failureText(printer, sent.reason));
+      }
+    }),
+  );
+  result.failed = failed.map((printer) => printer.label);
+  if (failed.length) {
+    const ids = failed.map((printer) => printer.id);
+    warn(`כרטיס המטבח להזמנה ${sale.number} לא הודפס. ${messages[0]}`, sale.channel === "kiosk", () => {
+      void sendKitchenTickets(sale, { reprint: true, only: ids });
+    });
+  }
+  return result;
+}
+
+/** Z report to the printers marked for it. False means the caller opens the system print dialog. */
+export async function deliverZ(report: ZReport): Promise<boolean> {
+  const targets = printersFor("z", currentPrinters());
+  if (!targets.length) return false;
+  const showExpected = currentUser(usePos.getState())?.role === "manager";
+  const lines = zPrintLines(report, showExpected);
+  for (const printer of targets) {
+    const result = await sendToPrinter(printer, lines, false);
+    if (result.ok) return true;
+    if (result.reason !== "browser") warn(`${failureText(printer, result.reason)} נפתחה הדפסת המערכת.`, false);
+  }
+  return false;
+}
+
+/** Test page for one printer from settings. The message is ready to show. */
+export async function printTestTo(printer: PrinterConfig): Promise<{ ok: boolean; message: string }> {
+  const settings = usePos.getState().settings;
+  const lines: PrintLine[] = [
+    ...receiptPrintLines(testSale(settings), "print").slice(0, 6),
+    { text: "", align: "center", size: "sm" },
+    { text: printer.label, align: "center", bold: true, size: "lg" },
+    { text: printerAddress(printer), align: "center", size: "sm" },
+    { text: printer.roles.map((role) => ROLE_LABEL[role]).join(" · ") || "בלי תפקיד", align: "center", size: "sm" },
+    { text: `נייר ${printer.paperMm} מ״מ`, align: "center", size: "sm" },
+  ];
+  const result = await sendToPrinter(printer, lines, false);
+  if (result.ok) return { ok: true, message: `דף ניסיון נשלח ל"${printer.label}".` };
+  return { ok: false, message: failureText(printer, result.reason) };
 }
 
 export async function printTestReceipt(): Promise<"usb" | "system"> {
@@ -129,11 +282,12 @@ export async function printTestReceipt(): Promise<"usb" | "system"> {
 
 /**
  * After a confirmed payment: log the drawer, print when auto-print is on,
- * and kick the drawer on cash. Runs once per sale.
+ * kick the drawer on cash, and send kitchen tickets. Runs once per sale.
  */
 export function confirmReceipt(sale: Sale): Promise<void> {
   if (started.has(sale.id)) return Promise.resolve();
   started.add(sale.id);
+  void sendKitchenTickets(sale);
   const settings = normalizePrintSettings(usePos.getState().settings);
   const cash = saleHasCash(sale);
   if (cash && settings.openDrawer) usePos.getState().openDrawer();

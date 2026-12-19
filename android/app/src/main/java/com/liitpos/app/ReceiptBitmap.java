@@ -94,6 +94,7 @@ final class ReceiptBitmap {
     private static float textSize(int width, JSONObject line) {
         String size = line == null ? "md" : line.optString("size", "md");
         float scale = width >= 576 ? 1.15f : 1f;
+        if ("xl".equals(size)) return 44f * scale;
         if ("lg".equals(size)) return 28f * scale;
         if ("sm".equals(size)) return 18f * scale;
         return 22f * scale;
