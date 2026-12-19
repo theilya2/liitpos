@@ -6,6 +6,7 @@ import { cleanTopShelf } from "@/lib/pos/shelves";
 import { cleanGroups, cleanVariants } from "@/lib/pos/options";
 import { cloneSettings, codeForStore, demoExtras, demoKiosk, demoPhoto, demoShelf, emptyBranch } from "@/lib/pos/seed";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
+import { productLocaleFields } from "@/lib/pos/kiosk-i18n";
 import { normalizePrintSettings } from "@/lib/pos/printer";
 import { cleanPreOrder, preorderCloudId, preorderSyncMark } from "@/lib/pos/preorder";
 import { cleanPromos } from "@/lib/pos/promo";
@@ -141,7 +142,7 @@ export function snapshotDocs(stores: Branch[], staff: StaffUser[], updatedAt: st
 }
 
 function saleSyncMark(sale: Sale): string {
-  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.prepAt ?? ""}:${sale.publicToken ?? ""}`;
+  return `${sale.voided}:${sale.zId ?? ""}:${sale.kioskStatus ?? ""}:${sale.prepAt ?? ""}:${sale.publicToken ?? ""}:${sale.originalBy ?? ""}`;
 }
 
 export function changesToDocs(
@@ -310,6 +311,7 @@ function asProduct(value: unknown): Product | null {
     supplierId: typeof value.supplierId === "string" ? value.supplierId.slice(0, 40) : "",
     variants: cleanVariants(value.variants),
     modifierGroups: cleanGroups(value.modifierGroups),
+    ...productLocaleFields({ id: value.id, name: value.name, description: value.description, i18n: value.i18n, tags: value.tags }),
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : undefined,
   };
 }

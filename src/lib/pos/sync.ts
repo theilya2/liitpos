@@ -208,10 +208,12 @@ async function runSync() {
       if (!historyHeld()) requeueCatalogDrift(probe.docs);
       usePos.getState().setCloudCursor(probe.serverTime);
       rememberRegister(probe.register);
+      usePos.getState().adoptSeries(probe.series, probe.seriesSupported);
     }
     await flushOutbox();
     const pulled = await pullCloud(usePos.getState().cloudCursor, syncClient());
     rememberRegister(pulled.register);
+    usePos.getState().adoptSeries(pulled.series, pulled.seriesSupported);
     releaseAt = releaseStamp(pulled.docs) ?? releaseAt;
     usePos.getState().applyRemote(pulled.docs);
     if (!historyHeld()) requeueCatalogDrift(pulled.docs);

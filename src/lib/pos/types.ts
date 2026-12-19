@@ -106,9 +106,58 @@ export type ShelfRef = { kind: "product" | "category"; id: string };
 
 export type Supplier = { id: string; name: string };
 
+/** Languages the customer kiosk can show. Hebrew is the shop's own language and always on. */
+export const KIOSK_LANGS = ["he", "ar", "en", "ru"] as const;
+
+export type KioskLang = (typeof KIOSK_LANGS)[number];
+
+/** Kiosk languages other than Hebrew. Product names in these come from the owner. */
+export type ForeignLang = Exclude<KioskLang, "he">;
+
+/** A product's kiosk text in one language. `terms` holds variant, group and option names by id. */
+export type ProductText = {
+  name?: string;
+  description?: string;
+  terms?: Record<string, string>;
+};
+
+export type ProductI18n = Partial<Record<ForeignLang, ProductText>>;
+
+/** The 14 common food allergens, then diet labels. The owner ticks them per product. */
+export const ALLERGEN_TAGS = [
+  "gluten",
+  "milk",
+  "eggs",
+  "peanuts",
+  "nuts",
+  "sesame",
+  "soy",
+  "fish",
+  "crustaceans",
+  "molluscs",
+  "celery",
+  "mustard",
+  "sulphites",
+  "lupin",
+] as const;
+
+export const DIET_TAGS = ["vegan", "vegetarian", "glutenFree", "spicy"] as const;
+
+export type AllergenTag = (typeof ALLERGEN_TAGS)[number];
+
+export type DietTag = (typeof DIET_TAGS)[number];
+
+export type ProductTag = AllergenTag | DietTag;
+
 export type Product = {
   id: string;
   name: string;
+  /** Short Hebrew description for the kiosk. Empty on older products. */
+  description?: string;
+  /** Kiosk text in Arabic, English and Russian. Missing parts fall back to Hebrew. */
+  i18n?: ProductI18n;
+  /** Allergens and diet labels shown on the kiosk. Empty on older products. */
+  tags?: ProductTag[];
   price: number;
   /** What the shop paid. Missing on older products. */
   cost?: number;
@@ -162,6 +211,35 @@ export type BusinessSnapshot = {
   address: string;
   phone: string;
   receiptFooter: string;
+};
+
+export type InvoiceType = "tax-invoice-receipt" | "tax-credit-invoice";
+
+/** Buyer on a tax invoice. Optional for a retail sale; a business customer gives name and ח.פ. / עוסק number. */
+export type InvoiceCustomer = {
+  name: string;
+  /** ח.פ., עוסק מורשה or ת.ז., digits only. Empty when not given. */
+  taxId: string;
+  address: string;
+};
+
+/**
+ * The tax document a sale was issued as. Missing on sales from before tax
+ * invoices and on sales from a device that is not a paired register.
+ */
+export type SaleInvoice = {
+  type: InvoiceType;
+  /** Numbering series. It is the register number, unique per business. */
+  series: number;
+  /** Running number inside the series. Never reused, never reset. */
+  seq: number;
+  /** Printed number, series-seq, for example "2-000145". */
+  no: string;
+  customer?: InvoiceCustomer;
+  /** מספר הקצאה from חשבוניות ישראל, when one was given. */
+  allocationNo?: string;
+  /** On a credit invoice, the tax invoice it credits. */
+  creditOfNo?: string;
 };
 
 export type SaleLine = {
@@ -246,6 +324,10 @@ export type Sale = {
   customerPhone?: string;
   /** Unguessable id for the public receipt page. Missing on sales from before SMS links. */
   publicToken?: string;
+  /** Tax document number and buyer. See SaleInvoice. */
+  invoice?: SaleInvoice;
+  /** How the original (מקור) was handed over. Every later copy is marked העתק. Missing until then. */
+  originalBy?: "print" | "digital";
 };
 
 export type PrepStatus = "new" | "preparing" | "ready" | "done";
@@ -274,6 +356,8 @@ export type Settings = BusinessSnapshot & {
   /** Pin the Android app so a customer cannot leave it. */
   kioskLock?: boolean;
   kioskSlides?: KioskSlide[];
+  /** Languages offered on the kiosk. Hebrew is always first. Missing means all four. */
+  kioskLangs?: KioskLang[];
   upsellRules?: UpsellRule[];
   /** Register sales also go to the kitchen screen, not only kiosk orders. */
   kitchenAll?: boolean;
@@ -448,6 +532,18 @@ export type ZReport = {
   discountLines?: { name: string; amount: number }[];
   leftInDrawer: number;
   drawerOpens: number;
+  /** Z number inside this register's own series. Missing on older reports and on unpaired devices. */
+  zSeq?: number;
+  /** Running total of all sales this register ever closed, including this Z. Never goes down. */
+  grandSales?: number;
+  /** Running total of all credits this register ever closed, including this Z. */
+  grandCredits?: number;
+  /** First and last tax invoice numbers in this Z. */
+  firstDocNo?: string;
+  lastDocNo?: string;
+  /** First and last credit invoice numbers in this Z. */
+  firstCreditNo?: string;
+  lastCreditNo?: string;
 };
 
 export type Branch = {
