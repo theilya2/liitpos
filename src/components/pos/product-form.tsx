@@ -2,8 +2,9 @@ import { useState, type Dispatch, SetStateAction } from "react";
 import { ProductOptionsFields } from "@/components/pos/product-options-fields";
 import { compressImage } from "@/lib/pos/image";
 import { roundMoney } from "@/lib/pos/money";
+import { KIOSK_TEXT, cleanI18n, cleanTags } from "@/lib/pos/kiosk-i18n";
 import { cleanGroups, cleanVariants } from "@/lib/pos/options";
-import type { Category, Extra, ModifierGroup, Product, ProductVariant, Shelf, Supplier } from "@/lib/pos/types";
+import { ALLERGEN_TAGS, DIET_TAGS, type Category, type Extra, type ModifierGroup, type Product, type ProductI18n, type ProductTag, type ProductVariant, type Shelf, type Supplier } from "@/lib/pos/types";
 
 export type ProductDraft = {
   id: string | null;
@@ -25,6 +26,10 @@ export type ProductDraft = {
   extras: Extra[];
   variants: ProductVariant[];
   modifierGroups: ModifierGroup[];
+  description: string;
+  tags: ProductTag[];
+  /** Kept as is so saving the form never drops the kiosk translations. */
+  i18n: ProductI18n;
 };
 
 export function emptyProductDraft(categoryId: string): ProductDraft {
@@ -48,6 +53,9 @@ export function emptyProductDraft(categoryId: string): ProductDraft {
     extras: [],
     variants: [],
     modifierGroups: [],
+    description: "",
+    tags: [],
+    i18n: {},
   };
 }
 
@@ -72,6 +80,9 @@ export function draftFromProduct(product: Product): ProductDraft {
     extras: product.extras ?? [],
     variants: product.variants ?? [],
     modifierGroups: product.modifierGroups ?? [],
+    description: product.description ?? "",
+    tags: product.tags ?? [],
+    i18n: product.i18n ?? {},
   };
 }
 
@@ -108,6 +119,9 @@ export function productFromDraft(draft: ProductDraft, fallbackCategoryId: string
       extras,
       variants: cleanVariants(draft.variants),
       modifierGroups: cleanGroups(draft.modifierGroups),
+      description: draft.description.trim().slice(0, 160),
+      tags: cleanTags(draft.tags),
+      i18n: cleanI18n(draft.i18n),
     },
   };
 }
@@ -370,6 +384,23 @@ export function ProductFormDialog({
             </button>
           </div>
           <ProductOptionsFields draft={draft} setDraft={setDraft} />
+          <div className="space-y-2 rounded-xl bg-paper p-3 ring-1 ring-line">
+            <p className="text-sm font-medium">תיאור ואלרגנים ללקוחות בקיוסק</p>
+            <label className="block">
+              <span className="mb-1 block text-sm text-muted">תיאור קצר</span>
+              <textarea
+                value={draft.description}
+                maxLength={160}
+                rows={2}
+                onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+                placeholder="למשל: בצק עלים במילוי גבינה"
+                className="w-full rounded-xl bg-surface px-3 py-2 text-sm ring-1 ring-line"
+              />
+            </label>
+            <TagPicker title="מכיל אלרגנים" tags={ALLERGEN_TAGS} draft={draft} setDraft={setDraft} />
+            <TagPicker title="תגיות" tags={DIET_TAGS} draft={draft} setDraft={setDraft} />
+            <p className="text-xs text-pretty text-muted">הלקוח רואה את מה שמסומן כאן ויכול להסתיר מוצרים לפי אלרגן. כדאי לסמן לפי רשימת הרכיבים של המוצר. תרגום לשפות אחרות נמצא בניהול, תחת הקיוסק.</p>
+          </div>
           <button
             type="button"
             role="switch"
@@ -414,6 +445,40 @@ export function ProductFormDialog({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function TagPicker({
+  title,
+  tags,
+  draft,
+  setDraft,
+}: {
+  title: string;
+  tags: readonly ProductTag[];
+  draft: ProductDraft;
+  setDraft: Dispatch<SetStateAction<ProductDraft | null>>;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-sm text-muted">{title}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {tags.map((tag) => {
+          const on = draft.tags.includes(tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setDraft({ ...draft, tags: on ? draft.tags.filter((item) => item !== tag) : [...draft.tags, tag] })}
+              className={`min-h-10 rounded-full px-3 text-sm ${on ? "bg-pine text-pine-ink" : "bg-surface ring-1 ring-line"}`}
+            >
+              {KIOSK_TEXT.he.tags[tag]}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
