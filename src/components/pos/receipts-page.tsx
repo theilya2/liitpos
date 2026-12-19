@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/pos/shell";
 import { can } from "@/lib/pos/access";
 import { Numpad } from "@/components/pos/numpad";
 import { formatILS, formatDay, moneyFromPad, pushMoneyKey, roundCash, roundMoney } from "@/lib/pos/money";
+import { documentHeading } from "@/lib/pos/invoice";
 import { confirmReceipt, deliverPrint } from "@/lib/pos/receipt-io";
 import { currentUser, usePos } from "@/lib/pos/store";
 import { foldTenders, isCredit, methodSummary, previewTender, quoteRefund, refundedQty, refundMethodsFor, type TenderInput } from "@/lib/pos/tender";
@@ -38,7 +39,7 @@ function RefundPanel({ sale, sales, onClose }: { sale: Sale; sales: Sale[]; onCl
 
   return (
     <div className="mt-3 space-y-3 rounded-2xl bg-surface p-3 ring-1 ring-line">
-      <h2 className="text-base font-semibold">תעודת זיכוי לקבלה {sale.number}</h2>
+      <h2 className="text-base font-semibold">זיכוי ל{documentHeading(sale)}</h2>
       <ul className="space-y-2">
         {sale.lines.map((line, index) => {
           const left = roundMoney(line.qty - refundedQty(sale.id, sales, index));
@@ -160,7 +161,9 @@ export function ReceiptsPage() {
   const visible = useMemo(() => {
     const q = query.trim();
     if (!q) return sales;
-    return sales.filter((sale) => String(sale.number).includes(q) || sale.lines.some((line) => line.name.includes(q)));
+    return sales.filter(
+      (sale) => String(sale.number).includes(q) || (sale.invoice?.no ?? "").includes(q) || sale.lines.some((line) => line.name.includes(q)),
+    );
   }, [sales, query]);
 
   const selected = sales.find((sale) => sale.id === selectedId) ?? null;
@@ -200,7 +203,7 @@ export function ReceiptsPage() {
                     className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-start ring-1 ring-line ${selectedId === sale.id ? "bg-pine-soft" : "bg-surface"}`}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className={`block font-medium ${sale.voided ? "text-muted line-through" : ""}`}>{isCredit(sale) ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`}</span>
+                      <span className={`block font-medium ${sale.voided ? "text-muted line-through" : ""}`}>{documentHeading(sale)}</span>
                       <span className="text-sm text-muted">
                         {formatDay(sale.createdAt)} · {methodSummary(sale)}
                         {sale.cashierName ? ` · ${sale.cashierName}` : ""}
@@ -251,7 +254,9 @@ export function ReceiptsPage() {
                   </button>
                 )
               ) : null}
-              {selected.voided || isCredit(selected) ? null : selected.zId ? (
+              {selected.voided || isCredit(selected) ? null : selected.invoice ? (
+                <p className="mt-3 text-center text-sm text-muted">חשבונית מס שהופקה לא מבטלים. כדי לבטל אותה מפיקים חשבונית מס זיכוי.</p>
+              ) : selected.zId ? (
                 <p className="mt-3 text-center text-sm text-muted">הקבלה נסגרה בדוח Z ולא ניתנת לביטול. זיכוי עדיין אפשר.</p>
               ) : sales.some((item) => item.kind === "credit" && !item.voided && item.creditOfId === selected.id) ? (
                 <p className="mt-3 text-center text-sm text-muted">יש כבר זיכוי על הקבלה הזו, אז אי אפשר לבטל אותה כולה.</p>

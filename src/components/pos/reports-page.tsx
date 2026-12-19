@@ -315,7 +315,7 @@ export function ReportsPage() {
                 .map((report) => (
                 <li key={report.id} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2">
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium">Z {report.number}{report.registerNo ? ` · ${registerCaption(report.registerNo, report.registerName)}` : ""}</span>
+                    <span className="block text-sm font-medium">Z {report.registerNo && typeof report.zSeq === "number" ? `${report.registerNo}-${report.zSeq}` : report.number}{report.registerNo ? ` · ${registerCaption(report.registerNo, report.registerName)}` : ""}</span>
                     <span className="text-xs text-muted">{formatWhen(report.closedAt)} · {report.closedBy}</span>
                   </span>
                   <button

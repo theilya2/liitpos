@@ -43,11 +43,13 @@ export const Route = createFileRoute("/api/pos/sync")({
           if (session.status !== "ok") return json(request, { error: "Unauthorized" }, 401);
           const userId = session.ownerId;
           const register = session.register;
-          const { acceptedCloudDocs, pullDocsForUser, pushDocsForUser } = await import("@/lib/pos/cloud.server");
+          const { acceptedCloudDocs, pullDocsForUser, pushDocsForUser, seriesFloorFor } = await import("@/lib/pos/cloud.server");
           let payload: unknown = null;
           if (body.op === "pull") {
             const since = body.since === null || typeof body.since === "string" ? body.since : null;
-            payload = { ...(await pullDocsForUser(userId, since)), register };
+            // The register's own invoice and Z numbering, so it never reuses a number after a reinstall.
+            const series = register ? await seriesFloorFor(userId, register.businessId, register.number) : null;
+            payload = { ...(await pullDocsForUser(userId, since)), register, series };
           } else if (body.op === "push" && Array.isArray(body.docs) && body.docs.length <= 20) {
             payload = { ...(await pushDocsForUser(userId, acceptedCloudDocs(body.docs))), register };
           }

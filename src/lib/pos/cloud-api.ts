@@ -1,9 +1,17 @@
 import { posUrl } from "@/lib/pos/cloud-origin";
 import type { CloudDoc } from "@/lib/pos/docs";
 import { isNativeApp, readCloudUrl, readSessionToken } from "@/lib/pos/native";
+import { readSeriesFloor, type SeriesFloor } from "@/lib/pos/invoice";
 import { readRegisterClaim, type RegisterClaim } from "@/lib/pos/register";
 
-type PullResult = { docs: CloudDoc[]; serverTime: string; register: RegisterClaim | null };
+type PullResult = {
+  docs: CloudDoc[];
+  serverTime: string;
+  register: RegisterClaim | null;
+  series: SeriesFloor | null;
+  /** False when the server is older than tax invoice numbering and sent no series at all. */
+  seriesSupported: boolean;
+};
 type PushResult = { accepted: string[]; skipped: string[]; register: RegisterClaim | null };
 
 export type SyncFailureReason = "unpaired" | "revoked" | "no-address" | "http" | "network";
@@ -71,7 +79,8 @@ async function devicePost<T extends { register?: unknown }>(body: unknown): Prom
 }
 
 export async function pullCloud(since: string | null, client?: SyncClient): Promise<PullResult> {
-  return devicePost<PullResult>({ op: "pull", since, client });
+  const result = await devicePost<PullResult>({ op: "pull", since, client });
+  return { ...result, series: readSeriesFloor(result.series), seriesSupported: "series" in result };
 }
 
 export async function pushCloud(docs: CloudDoc[], client?: SyncClient): Promise<PushResult> {

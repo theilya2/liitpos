@@ -1,10 +1,13 @@
 import { formatDiscountAmount, savedDiscountLine } from "@/lib/pos/discount-line";
-import { formatILS, formatWhen } from "@/lib/pos/money";
+import { copyMark, documentHeading } from "@/lib/pos/invoice";
+import { formatILS } from "@/lib/pos/money";
 import { promoRows } from "@/lib/pos/promo";
 import { tendersOf } from "@/lib/pos/tender";
 import { deviceLabel } from "@/lib/pos/terminal";
-import { registerCaption } from "@/lib/pos/register";
-import { METHOD_LABEL, type Sale, type TenderLine } from "@/lib/pos/types";
+import { formatRegisterTime, registerCaption } from "@/lib/pos/register";
+import { METHOD_LABEL, type Sale, type SaleLine, type TenderLine } from "@/lib/pos/types";
+
+export type ReceiptPurpose = "screen" | "print" | "digital";
 
 function tenderText(line: TenderLine): string {
   const parts = [METHOD_LABEL[line.method] ?? "תשלום"];
@@ -14,9 +17,34 @@ function tenderText(line: TenderLine): string {
   return parts.join(" · ");
 }
 
-export function receiptPlainText(sale: Sale): string {
+/** "2 × ₪12.00" when more than one unit, so every line shows its unit price. */
+function unitText(line: SaleLine): string {
+  return `${line.qty} × ${formatILS(line.unitPrice)}`;
+}
+
+/** Line under the totals for a document that is not a tax invoice. */
+const INTERNAL_RECEIPT_NOTE = "קבלה פנימית. אינה חשבונית מס.";
+
+function sourceLine(sale: Sale): string {
+  if (sale.kind !== "credit") return "";
+  if (sale.invoice?.creditOfNo) return `עבור חשבונית ${sale.invoice.creditOfNo}`;
+  return sale.creditOfNumber ? `עבור קבלה ${sale.creditOfNumber}` : "";
+}
+
+function customerLines(sale: Sale): string[] {
+  const customer = sale.invoice?.customer;
+  if (!customer) return [];
+  return [
+    customer.name ? `לכבוד ${customer.name}` : "",
+    customer.taxId ? `ח.פ. / ע.מ. ${customer.taxId}` : "",
+    customer.address,
+  ].filter(Boolean);
+}
+
+export function receiptPlainText(sale: Sale, purpose: ReceiptPurpose = "digital"): string {
   const credit = sale.kind === "credit";
   const tenders = tendersOf(sale);
+  const mark = copyMark(sale, purpose);
   const lines = [
     sale.business.businessName,
     sale.business.ownerName,
@@ -24,30 +52,34 @@ export function receiptPlainText(sale: Sale): string {
     sale.business.address,
     sale.business.phone,
     "",
-    credit ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`,
-    credit && sale.creditOfNumber ? `עבור קבלה ${sale.creditOfNumber}` : "",
+    documentHeading(sale),
+    mark,
+    sourceLine(sale),
+    formatRegisterTime(sale.createdAt),
+    ...customerLines(sale),
     sale.cashierName ? `קופאי ${sale.cashierName}` : "",
     registerCaption(sale.registerNo, sale.registerName),
     sale.channel === "kiosk" ? "הזמנת קיוסק" : "",
-    formatWhen(sale.createdAt),
     sale.voided ? "מבוטלת" : "",
     "",
-    ...sale.lines.map((line) => `${line.name}  x${line.qty}  ${formatILS(line.lineTotal)}`),
+    ...sale.lines.map((line) => `${line.name}  ${unitText(line)}  ${formatILS(line.lineTotal)}`),
     "",
     ...promoRows(sale).map((row) => `מבצע  ${row.name}  ${formatILS(row.amount)}`),
     (() => {
       const manual = savedDiscountLine(sale);
       return manual ? `${manual.name}  ${formatDiscountAmount(manual.amount)}` : "";
     })(),
-    `${credit ? "זיכוי" : "לתשלום"}  ${formatILS(sale.total)}`,
-    `מתוכם מע״מ ${sale.vatRate}%  ${formatILS(sale.vatAmount)}`,
+    `סה״כ לפני מע״מ  ${formatILS(sale.net)}`,
+    `מע״מ ${sale.vatRate}%  ${formatILS(sale.vatAmount)}`,
+    `${credit ? "סה״כ זיכוי" : "סה״כ לתשלום"}  ${formatILS(sale.total)}`,
     sale.rounding !== 0 ? `עיגול מזומן  ${formatILS(sale.rounding)}` : "",
     ...tenders.map((line) => `${credit ? "הוחזר" : "שולם"} ב${tenderText(line)}  ${formatILS(line.amount)}${line.change > 0 ? `  עודף ${formatILS(line.change)}` : ""}`),
     sale.authCode ? `אישור  ${sale.authCode}` : "",
     sale.cardLast4 ? `כרטיס  ****${sale.cardLast4}${sale.cardBrand ? ` ${sale.cardBrand}` : ""}` : "",
+    sale.invoice?.allocationNo ? `מספר הקצאה  ${sale.invoice.allocationNo}` : "",
     "",
     sale.business.receiptFooter,
-    "קבלה פנימית. אינה חשבונית מס.",
+    sale.invoice ? (purpose === "digital" ? "מסמך ממוחשב" : "") : INTERNAL_RECEIPT_NOTE,
   ];
   return lines.filter((line) => line !== "").join("\n");
 }
@@ -61,10 +93,13 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-export function ReceiptView({ sale }: { sale: Sale }) {
+export function ReceiptView({ sale, purpose = "screen" }: { sale: Sale; purpose?: ReceiptPurpose }) {
   const credit = sale.kind === "credit";
   const tenders = tendersOf(sale);
   const manual = savedDiscountLine(sale);
+  const mark = copyMark(sale, purpose);
+  const source = sourceLine(sale);
+  const customer = customerLines(sale);
   return (
     <article className="receipt-sheet mx-auto w-full max-w-sm bg-surface px-4 py-6 text-ink sm:px-5">
       <header className="text-center">
@@ -77,21 +112,31 @@ export function ReceiptView({ sale }: { sale: Sale }) {
         </p>
       </header>
       <div className="my-4 border-t border-dashed border-line" />
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="font-semibold">{credit ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`}</span>
-        <span className="tabular-nums text-muted">{formatWhen(sale.createdAt)}</span>
+      <div className="text-center">
+        <p className="text-base font-semibold">{documentHeading(sale)}</p>
+        {mark ? <p className="text-sm font-semibold">{mark}</p> : null}
       </div>
-      {credit && sale.creditOfNumber ? <p className="mt-1 text-sm text-muted">עבור קבלה {sale.creditOfNumber}</p> : null}
+      <p className="mt-2 text-center text-sm tabular-nums text-muted" dir="ltr">
+        {formatRegisterTime(sale.createdAt)}
+      </p>
+      {source ? <p className="mt-1 text-sm text-muted">{source}</p> : null}
+      {customer.length ? (
+        <div className="mt-2 rounded-xl bg-paper px-3 py-2 text-sm">
+          {customer.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      ) : null}
       {sale.cashierName ? <p className="mt-1 text-sm text-muted">קופאי {sale.cashierName}</p> : null}
       {sale.registerNo ? <p className="mt-1 text-sm text-muted">{registerCaption(sale.registerNo, sale.registerName)}</p> : null}
       {sale.channel === "kiosk" ? <p className="mt-1 text-sm font-medium text-pine">הזמנת קיוסק</p> : null}
-      {sale.voided ? <p className="mt-2 text-center text-sm font-semibold text-copper">קבלה מבוטלת</p> : null}
+      {sale.voided ? <p className="mt-2 text-center text-sm font-semibold text-copper">מבוטלת</p> : null}
       <ul className="mt-4 space-y-2">
         {sale.lines.map((line, index) => (
           <li key={`${line.name}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 break-words">
               {line.name}
-              <span className="text-muted"> × {line.qty}</span>
+              <span className="block text-xs text-muted tabular-nums">{unitText(line)}</span>
             </span>
             <span className="shrink-0 tabular-nums">{formatILS(line.lineTotal)}</span>
           </li>
@@ -103,9 +148,9 @@ export function ReceiptView({ sale }: { sale: Sale }) {
           <Row key={`${row.name}-${index}`} label={`מבצע · ${row.name}`} value={formatILS(row.amount)} />
         ))}
         {manual ? <Row label={manual.name} value={formatDiscountAmount(manual.amount)} /> : null}
-        <Row label={credit ? "זיכוי" : "לתשלום"} value={formatILS(sale.total)} strong />
-        <Row label={`מתוכם מע״מ ${sale.vatRate}%`} value={formatILS(sale.vatAmount)} />
-        <Row label="לפני מע״מ" value={formatILS(sale.net)} />
+        <Row label="סה״כ לפני מע״מ" value={formatILS(sale.net)} />
+        <Row label={`מע״מ ${sale.vatRate}%`} value={formatILS(sale.vatAmount)} />
+        <Row label={credit ? "סה״כ זיכוי" : "סה״כ לתשלום"} value={formatILS(sale.total)} strong />
         {sale.rounding !== 0 ? <Row label="עיגול מזומן" value={formatILS(sale.rounding)} /> : null}
         {tenders.map((line, index) => (
           <Row key={`${line.method}-${index}`} label={tenderText(line)} value={formatILS(line.amount)} />
@@ -116,9 +161,14 @@ export function ReceiptView({ sale }: { sale: Sale }) {
         {tenders.filter((line) => line.voucherCode).map((line) => (
           <Row key={line.voucherCode} label="שובר זיכוי" value={line.voucherCode ?? ""} />
         ))}
+        {sale.invoice?.allocationNo ? <Row label="מספר הקצאה" value={sale.invoice.allocationNo} /> : null}
       </div>
       <p className="mt-5 text-center text-sm">{sale.business.receiptFooter}</p>
-      <p className="mt-3 text-center text-xs text-muted">קבלה פנימית לניהול הקופה. אינה חשבונית מס ואינה מחליפה דיווח לרשות המסים.</p>
+      {sale.invoice ? (
+        purpose === "digital" ? <p className="mt-3 text-center text-xs font-semibold">מסמך ממוחשב</p> : null
+      ) : (
+        <p className="mt-3 text-center text-xs text-muted">קבלה פנימית לניהול הקופה. אינה חשבונית מס ואינה מחליפה דיווח לרשות המסים.</p>
+      )}
     </article>
   );
 }

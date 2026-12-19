@@ -164,6 +164,35 @@ export type BusinessSnapshot = {
   receiptFooter: string;
 };
 
+export type InvoiceType = "tax-invoice-receipt" | "tax-credit-invoice";
+
+/** Buyer on a tax invoice. Optional for a retail sale; a business customer gives name and ח.פ. / עוסק number. */
+export type InvoiceCustomer = {
+  name: string;
+  /** ח.פ., עוסק מורשה or ת.ז., digits only. Empty when not given. */
+  taxId: string;
+  address: string;
+};
+
+/**
+ * The tax document a sale was issued as. Missing on sales from before tax
+ * invoices and on sales from a device that is not a paired register.
+ */
+export type SaleInvoice = {
+  type: InvoiceType;
+  /** Numbering series. It is the register number, unique per business. */
+  series: number;
+  /** Running number inside the series. Never reused, never reset. */
+  seq: number;
+  /** Printed number, series-seq, for example "2-000145". */
+  no: string;
+  customer?: InvoiceCustomer;
+  /** מספר הקצאה from חשבוניות ישראל, when one was given. */
+  allocationNo?: string;
+  /** On a credit invoice, the tax invoice it credits. */
+  creditOfNo?: string;
+};
+
 export type SaleLine = {
   productId: string | null;
   variantId?: string | null;
@@ -238,6 +267,10 @@ export type Sale = {
   kioskStatus?: "new" | "done" | null;
   /** Unguessable id for the public receipt page. Missing on sales from before SMS links. */
   publicToken?: string;
+  /** Tax document number and buyer. See SaleInvoice. */
+  invoice?: SaleInvoice;
+  /** How the original (מקור) was handed over. Every later copy is marked העתק. Missing until then. */
+  originalBy?: "print" | "digital";
 };
 
 export type Settings = BusinessSnapshot & {
@@ -432,6 +465,18 @@ export type ZReport = {
   discountLines?: { name: string; amount: number }[];
   leftInDrawer: number;
   drawerOpens: number;
+  /** Z number inside this register's own series. Missing on older reports and on unpaired devices. */
+  zSeq?: number;
+  /** Running total of all sales this register ever closed, including this Z. Never goes down. */
+  grandSales?: number;
+  /** Running total of all credits this register ever closed, including this Z. */
+  grandCredits?: number;
+  /** First and last tax invoice numbers in this Z. */
+  firstDocNo?: string;
+  lastDocNo?: string;
+  /** First and last credit invoice numbers in this Z. */
+  firstCreditNo?: string;
+  lastCreditNo?: string;
 };
 
 export type Branch = {

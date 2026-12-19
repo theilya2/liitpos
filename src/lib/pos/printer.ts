@@ -1,9 +1,10 @@
 import { formatDiscountAmount, savedDiscountLine } from "@/lib/pos/discount-line";
-import { formatILS, formatWhen } from "@/lib/pos/money";
+import { formatILS } from "@/lib/pos/money";
 import { promoRows } from "@/lib/pos/promo";
 import { tendersOf } from "@/lib/pos/tender";
 import { deviceLabel } from "@/lib/pos/terminal";
-import { registerCaption } from "@/lib/pos/register";
+import { copyMark, documentHeading } from "@/lib/pos/invoice";
+import { formatRegisterTime, registerCaption } from "@/lib/pos/register";
 import { METHOD_LABEL, type PaymentMethod, type ReceiptDelivery, type Sale, type Settings, type TenderLine } from "@/lib/pos/types";
 
 /** Product name of the USB thermal printer the register looks for first. */
@@ -111,7 +112,10 @@ function tenderLabel(line: TenderLine): string {
   return parts.join(" · ");
 }
 
-export function receiptPrintLines(sale: Sale): PrintLine[] {
+/** The printer bridge in the Android app draws at most this many lines. */
+export const MAX_PRINT_LINES = 80;
+
+export function receiptPrintLines(sale: Sale, purpose: "print" | "digital" = "print", compact = false): PrintLine[] {
   const credit = sale.kind === "credit";
   const testing = sale.id === "printer-test";
   const lines: PrintLine[] = [
@@ -122,32 +126,45 @@ export function receiptPrintLines(sale: Sale): PrintLine[] {
   if (sale.business.address) lines.push({ text: clip(sale.business.address), align: "center", size: "sm" });
   if (sale.business.phone) lines.push({ text: clip(sale.business.phone), align: "center", size: "sm" });
   lines.push({ text: "", align: "center", size: "sm" });
-  lines.push({
-    text: testing ? "בדיקת הדפסה" : credit ? `תעודת זיכוי ${sale.number}` : `קבלה ${sale.number}`,
-    align: "right",
-    bold: true,
-  });
-  if (credit && sale.creditOfNumber) lines.push({ text: `עבור קבלה ${sale.creditOfNumber}`, align: "right", size: "sm" });
+  lines.push({ text: testing ? "בדיקת הדפסה" : documentHeading(sale), align: "center", bold: true });
+  const mark = testing ? "" : copyMark(sale, purpose);
+  if (mark) lines.push({ text: mark, align: "center", bold: true, size: "sm" });
+  if (credit && sale.invoice?.creditOfNo) lines.push({ text: `עבור חשבונית ${sale.invoice.creditOfNo}`, align: "right", size: "sm" });
+  else if (credit && sale.creditOfNumber) lines.push({ text: `עבור קבלה ${sale.creditOfNumber}`, align: "right", size: "sm" });
+  lines.push({ text: formatRegisterTime(sale.createdAt), align: "right", size: "sm" });
+  const customer = sale.invoice?.customer;
+  if (customer?.name) lines.push({ text: clip(`לכבוד ${customer.name}`), align: "right", size: "sm" });
+  if (customer?.taxId) lines.push({ text: `ח.פ. / ע.מ. ${customer.taxId}`, align: "right", size: "sm" });
+  if (customer?.address) lines.push({ text: clip(customer.address), align: "right", size: "sm" });
   if (sale.cashierName) lines.push({ text: `קופאי ${clip(sale.cashierName, 24)}`, align: "right", size: "sm" });
   const register = registerCaption(sale.registerNo, sale.registerName);
   if (register) lines.push({ text: register, align: "right", size: "sm" });
   if (sale.channel === "kiosk") lines.push({ text: "הזמנת קיוסק", align: "right", size: "sm" });
-  lines.push({ text: formatWhen(sale.createdAt), align: "right", size: "sm" });
   if (sale.voided) lines.push({ text: "מבוטלת", align: "center", bold: true });
   lines.push({ text: "", align: "center", size: "sm" });
   for (const line of sale.lines) {
-    lines.push({ text: `${clip(line.name, 28)} × ${line.qty}\t${formatILS(line.lineTotal)}`, align: "split" });
+    // One unit: the line total is the unit price. More: show qty × unit price,
+    // on its own line, or inline when a long order would not fit the printer.
+    if (line.qty === 1) {
+      lines.push({ text: `${clip(line.name, 28)}\t${formatILS(line.lineTotal)}`, align: "split" });
+    } else if (compact) {
+      lines.push({ text: `${clip(line.name, 16)} ${line.qty}×${formatILS(line.unitPrice)}\t${formatILS(line.lineTotal)}`, align: "split" });
+    } else {
+      lines.push({ text: `${clip(line.name, 28)}\t${formatILS(line.lineTotal)}`, align: "split" });
+      lines.push({ text: `  ${line.qty} × ${formatILS(line.unitPrice)}`, align: "right", size: "sm" });
+    }
   }
   lines.push({ text: "", align: "center", size: "sm" });
   for (const row of promoRows(sale)) lines.push({ text: `מבצע ${row.name}\t${formatILS(row.amount)}`, align: "split" });
   const manual = savedDiscountLine(sale);
   if (manual) lines.push({ text: `${manual.name}\t${formatDiscountAmount(manual.amount)}`, align: "split" });
+  lines.push({ text: `סה״כ לפני מע״מ\t${formatILS(sale.net)}`, align: "split", size: "sm" });
+  lines.push({ text: `מע״מ ${sale.vatRate}%\t${formatILS(sale.vatAmount)}`, align: "split", size: "sm" });
   lines.push({
-    text: `${credit ? "זיכוי" : "לתשלום"}\t${formatILS(sale.total)}`,
+    text: `${credit ? "סה״כ זיכוי" : "סה״כ לתשלום"}\t${formatILS(sale.total)}`,
     align: "split",
     bold: true,
   });
-  lines.push({ text: `מע״מ ${sale.vatRate}%\t${formatILS(sale.vatAmount)}`, align: "split", size: "sm" });
   if (sale.rounding !== 0) lines.push({ text: `עיגול מזומן\t${formatILS(sale.rounding)}`, align: "split", size: "sm" });
   for (const line of tendersOf(sale)) {
     const change = line.change > 0 ? `  עודף ${formatILS(line.change)}` : "";
@@ -158,10 +175,18 @@ export function receiptPrintLines(sale: Sale): PrintLine[] {
   }
   if (sale.authCode) lines.push({ text: `אישור ${sale.authCode}`, align: "right", size: "sm" });
   if (sale.cardLast4) lines.push({ text: `כרטיס ****${sale.cardLast4}${sale.cardBrand ? ` ${sale.cardBrand}` : ""}`, align: "right", size: "sm" });
+  if (sale.invoice?.allocationNo) lines.push({ text: `מספר הקצאה ${sale.invoice.allocationNo}`, align: "right", size: "sm" });
   lines.push({ text: "", align: "center", size: "sm" });
   if (sale.business.receiptFooter) lines.push({ text: clip(sale.business.receiptFooter, 80), align: "center", size: "sm" });
-  lines.push({ text: "קבלה פנימית. אינה חשבונית מס.", align: "center", size: "sm" });
+  if (!sale.invoice) lines.push({ text: "קבלה פנימית. אינה חשבונית מס.", align: "center", size: "sm" });
+  else if (purpose === "digital") lines.push({ text: "מסמך ממוחשב", align: "center", size: "sm", bold: true });
   return lines;
+}
+
+function printableLines(sale: Sale): PrintLine[] {
+  const full = receiptPrintLines(sale, "print");
+  if (full.length <= MAX_PRINT_LINES) return full;
+  return receiptPrintLines(sale, "print", true).slice(0, MAX_PRINT_LINES);
 }
 
 export function buildReceiptJob(sale: Sale, settings: Settings, kick: boolean): ReceiptJob {
@@ -170,7 +195,7 @@ export function buildReceiptJob(sale: Sale, settings: Settings, kick: boolean): 
     printerName: prefs.printerName,
     paperMm: prefs.paperWidth,
     kickDrawer: kick && prefs.openDrawer,
-    lines: receiptPrintLines(sale).slice(0, 80),
+    lines: printableLines(sale),
   };
 }
 
