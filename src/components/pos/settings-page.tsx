@@ -1,8 +1,10 @@
+import { SettingSwitch } from "@/components/pos/setting-switch";
 import { useEffect, useState } from "react";
 import { isDemoMode } from "@/lib/pos/demo";
 import { readActivationIdentity } from "@/lib/pos/native";
 import { PageHeader } from "@/components/pos/shell";
-import { ClubPanel } from "@/components/pos/club-panel";
+import { PageSection, SectionNav } from "@/components/pos/section-nav";
+import { isNativeApp } from "@/lib/pos/native";
 import { PrinterSettings } from "@/components/pos/printer-settings";
 import { kioskTiming } from "@/lib/pos/kiosk";
 import { compressImage } from "@/lib/pos/image";
@@ -19,11 +21,10 @@ export function SettingsPage() {
 
   return (
     <div className="scroll-pane page-sheet min-h-0 flex-1">
-      <PageHeader title="הגדרות" subtitle="פרטי העסק מופיעים על כל קבלה חדשה." />
-      <div className="space-y-3 px-3 pb-8">
-        <ActivationAbout />
-        <section className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <h2 className="text-base font-semibold">פרטי העסק</h2>
+      <PageHeader title="הגדרות" subtitle="הגדרות העסק והקופה הזו. מוצרים, צוות ולקוחות נמצאים במסך ניהול." />
+      <SectionNav label="אזורי ההגדרות" sections={SETTINGS_SECTIONS} />
+      <div className="space-y-3 px-3 pt-3 pb-8">
+        <PageSection id="set-business" title="פרטי העסק" description="מופיעים על כל קבלה חדשה.">
           <p className="text-sm text-muted">
             מזהה כניסה <span className="font-semibold tabular-nums text-ink" dir="ltr">{settings.code}</span>. אותו מקלידים לפני רשימת המשתמשים.
           </p>
@@ -73,12 +74,11 @@ export function SettingsPage() {
               className="w-full rounded-xl bg-paper px-3 py-2 ring-1 ring-line"
             />
           </label>
-        </section>
-        <PrinterSettings />
-        <KioskTiming />
-        <ClubPanel />
-        <section className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <h2 className="text-base font-semibold">מספרים</h2>
+        </PageSection>
+        <div id="set-printing" className="page-section">
+          <PrinterSettings />
+        </div>
+        <PageSection id="set-money" title="מע״מ ומזומן">
           <Field
             label="שיעור מע״מ באחוזים"
             value={String(settings.vatRate)}
@@ -92,31 +92,30 @@ export function SettingsPage() {
             onChange={(value) => updateSettings({ openingFloat: Number(value.replace(",", ".")) })}
           />
           <p className="text-sm text-muted">המחירים במדף הם מחירי צרכן וכוללים מע״מ. ברירת המחדל היא 18%, השיעור הנהוג כיום.</p>
-        </section>
-        <section className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <div>
-            <h2 className="text-base font-semibold">מסופי אשראי</h2>
-            <p className="mt-1 text-sm text-pretty text-muted">
-              אשראי וכרטיס מועדון נשלחים מהקופה עצמה אל המכשיר לפי כתובת ה-IP. אותה כתובת מוגדרת כאן וגם במסופון או בפינפד. אם הדפדפן חוסם פנייה לכתובת רגילה, מסמנים שהמסוף בכתובת מאובטחת.
-            </p>
-          </div>
+        </PageSection>
+        <PageSection
+          id="set-terminals"
+          title="מסופי אשראי"
+          description="אשראי וכרטיס מועדון נשלחים מהקופה אל המסוף לפי כתובת ה-IP. אותה כתובת מוגדרת כאן וגם במסופון או בפינפד. אם הדפדפן חוסם פנייה לכתובת רגילה, מסמנים שהמסוף בכתובת מאובטחת."
+        >
           <EndpointFields kind="android" value={settings.androidTerminal} onSave={(endpoint) => updateSettings({ androidTerminal: endpoint })} />
           <EndpointFields kind="pinpad" value={settings.pinpad} onSave={(endpoint) => updateSettings({ pinpad: endpoint })} />
           <p className="text-xs text-pretty text-muted">
             המכשיר עונה ל־/pay בכתובת הזו, עם הסכום, מספר התשלומים, והסוג credit או club, ומחזיר approved ומספר אישור.
           </p>
-        </section>
-        <section className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
-          <h2 className="text-base font-semibold">התקנה על אנדרואיד</h2>
-          <p className="text-sm text-pretty text-muted">
-            הקופה מותאמת לטלפון ולטאבלט ועובדת במסך מלא. בכרום: תפריט ← הוספה למסך הבית. האייקון נפתח כמו אפליקציה, והמכירות נשמרות במכשיר הזה.
-          </p>
-          <p className="text-sm text-pretty text-muted">
-            אין כאן קובץ APK להורדה. התקנה חתומה לאפליקציית אנדרואיד דורשת בניין נפרד מחוץ לקופה הזו. במכשיר: תפריט הדפדפן ← הוספה למסך הבית, והאייקון נפתח במסך מלא. המכירות נשמרות במכשיר.
-          </p>
-        </section>
-        <section className="space-y-2 rounded-2xl bg-copper-soft p-4">
-          <h2 className="text-base font-semibold text-copper">נתונים במכשיר</h2>
+        </PageSection>
+        <div id="set-kiosk" className="page-section">
+          <KioskTiming />
+        </div>
+        <PageSection id="set-device" title="המכשיר הזה">
+          <ActivationAbout />
+          {isNativeApp() ? null : (
+            <p className="text-sm text-pretty text-muted">
+              בדפדפן בטאבלט או בטלפון: בתפריט של כרום בוחרים «הוספה למסך הבית», והקופה נפתחת במסך מלא כמו אפליקציה. המכירות נשמרות במכשיר הזה.
+            </p>
+          )}
+        </PageSection>
+        <PageSection id="set-danger" title="מחיקת נתונים מהמכשיר" tone="danger">
           <p className="text-sm text-ink">
             הקבלות כאן הן לניהול פנימי. הן אינן חשבונית מס ממוחשבת ואינן מחליפות תוכנה מאושרת מול רשות המסים.
           </p>
@@ -130,8 +129,8 @@ export function SettingsPage() {
               }}
             />
           ) : (
-            <button type="button" onClick={() => setArmed("history")} className="h-12 w-full rounded-2xl bg-surface text-sm font-medium">
-              קופה נקייה
+            <button type="button" onClick={() => setArmed("history")} className="h-12 w-full rounded-2xl bg-surface text-sm font-semibold text-[#9d174d] ring-1 ring-[#f9a8c9]">
+              מחיקת כל הקבלות מהמכשיר
             </button>
           )}
           {isDemoMode() ? (
@@ -150,11 +149,21 @@ export function SettingsPage() {
               </button>
             )
           ) : null}
-        </section>
+        </PageSection>
       </div>
     </div>
   );
 }
+
+const SETTINGS_SECTIONS = [
+  { id: "set-business", label: "פרטי העסק" },
+  { id: "set-printing", label: "קבלות והדפסה" },
+  { id: "set-money", label: "מע״מ ומזומן" },
+  { id: "set-terminals", label: "מסופי אשראי" },
+  { id: "set-kiosk", label: "קיוסק" },
+  { id: "set-device", label: "המכשיר הזה" },
+  { id: "set-danger", label: "מחיקת נתונים" },
+];
 
 function ActivationAbout() {
   const [code, setCode] = useState("");
@@ -168,14 +177,13 @@ function ActivationAbout() {
     };
   }, []);
   return (
-    <section className="space-y-2 rounded-2xl bg-surface p-4 ring-1 ring-line">
-      <h2 className="text-base font-semibold">אודות הקופה</h2>
-      <p className="text-sm text-muted">קוד הפעלה</p>
+    <div className="space-y-2">
+      <p className="text-sm text-muted">קוד ההפעלה של הקופה</p>
       <p className="text-3xl font-semibold tracking-widest" dir="ltr">
         {code || "…"}
       </p>
       <p className="text-sm text-pretty text-muted">באפליקציה הקוד נקבע לפי המכשיר ונשאר אחרי התקנה מחדש או מחיקת נתונים. כשהקופה היא בעלת המכשיר, הקוד נקבע לפי המספר הסידורי ונשאר גם אחרי איפוס יצרן. בדפדפן הוא נשמר במכשיר הזה.</p>
-    </section>
+    </div>
   );
 }
 
@@ -207,15 +215,12 @@ function KioskTiming() {
           className="mt-1 h-12 w-full rounded-xl bg-paper px-3 text-ink ring-1 ring-line tabular-nums"
         />
       </label>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={timing.lock}
-        onClick={() => updateSettings({ kioskLock: !timing.lock })}
-        className={`min-h-12 w-full rounded-xl px-3 py-2 text-sm font-medium text-pretty ${timing.lock ? "bg-pine-soft text-pine" : "bg-paper ring-1 ring-line"}`}
-      >
-        {timing.lock ? "נעילת קיוסק פעילה. יציאה בלחיצה ארוכה על הלוגו בפינה, ואז קוד מנהל" : "נעילת קיוסק כבויה"}
-      </button>
+      <SettingSwitch
+        label="נעילת קיוסק"
+        hint="כשהנעילה פעילה, יוצאים מהקיוסק בלחיצה ארוכה על הלוגו בפינה ואז בקוד מנהל."
+        checked={timing.lock}
+        onChange={(next) => updateSettings({ kioskLock: next })}
+      />
     </section>
   );
 }

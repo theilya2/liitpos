@@ -1,5 +1,6 @@
+import { ModalFrame } from "@/components/pos/modal-frame";
 import { useMemo, useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
+import { Check, Minus, Plus, X } from "lucide-react";
 import { formatILS } from "@/lib/pos/money";
 import { activeVariants, buildConfiguredLine, groupsFor, ruleLabel, stockOnHand } from "@/lib/pos/options";
 import type { CartLine, ModifierGroup, Product } from "@/lib/pos/types";
@@ -84,8 +85,7 @@ export function OptionSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
-      <div role="dialog" aria-modal="true" className="scroll-pane max-h-full min-h-0 w-full max-w-lg rounded-t-3xl bg-surface p-4 text-ink sm:max-w-xl sm:rounded-3xl">
+    <ModalFrame onClose={onClose} label={product.name} className="scroll-pane max-h-full min-h-0 w-full max-w-lg rounded-t-3xl bg-surface p-4 text-ink sm:max-w-xl sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{product.name}</h2>
           <button type="button" onClick={onClose} aria-label="סגירה" className="flex h-12 w-12 items-center justify-center rounded-full bg-paper">
@@ -106,6 +106,7 @@ export function OptionSheet({
                   key={variant.id}
                   type="button"
                   disabled={out}
+                  aria-pressed={on}
                   onClick={() => {
                     setVariantId(variant.id);
                     setQty(1);
@@ -113,7 +114,11 @@ export function OptionSheet({
                   }}
                   className={`flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-start disabled:opacity-40 ${on ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
                 >
-                  <span className="font-medium">{variant.name}</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    <Check className={`size-4 shrink-0 ${on ? "" : "opacity-0"}`} aria-hidden="true" />
+                    {variant.name}
+                    {out ? <span className="text-xs font-normal">· אזל</span> : null}
+                  </span>
                   <span className="tabular-nums">{formatILS(variant.price)}{variant.sku ? ` · ${variant.sku}` : ""}</span>
                 </button>
               );
@@ -129,10 +134,14 @@ export function OptionSheet({
                 <button
                   key={option.id}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => toggle(current.group, option.id)}
                   className={`flex min-h-12 w-full items-center justify-between rounded-2xl px-4 text-start ${on ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}
                 >
-                  <span className="font-medium">{option.name}</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    <Check className={`size-4 shrink-0 ${on ? "" : "opacity-0"}`} aria-hidden="true" />
+                    {option.name}
+                  </span>
                   <span className="tabular-nums">{option.price ? `+${formatILS(option.price)}` : "כלול"}</span>
                 </button>
               );
@@ -167,7 +176,6 @@ export function OptionSheet({
             </button>
           )}
         </div>
-      </div>
-    </div>
+    </ModalFrame>
   );
 }

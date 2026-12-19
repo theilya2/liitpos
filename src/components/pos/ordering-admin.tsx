@@ -1,3 +1,4 @@
+import { SettingSwitch } from "@/components/pos/setting-switch";
 import { useState } from "react";
 import { Copy, RefreshCw } from "lucide-react";
 import { pushToast } from "@/components/pos/toasts";
@@ -28,15 +29,9 @@ export function OrderingAdmin() {
         לקוחות סורקים קוד, מזמינים מהתפריט של הקיוסק ומשלמים באיסוף. ההזמנות מגיעות למסך המטבח
         ולקופה, וצריך קופה מחוברת לאינטרנט.
       </p>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={ordering}
-        onClick={toggle}
-        className={`mt-3 min-h-12 w-full rounded-xl px-3 py-2 text-sm font-semibold ${ordering ? "bg-pine-soft text-pine" : "bg-paper ring-1 ring-line"}`}
-      >
-        {ordering ? "פתוח להזמנות · לחיצה סוגרת" : "סגור להזמנות · לחיצה פותחת"}
-      </button>
+      <div className="mt-3">
+        <SettingSwitch label="קבלת הזמנות מהנייד" checked={ordering} onChange={() => toggle()} />
+      </div>
       {ordering && url ? (
         <div className="mt-3 flex flex-col items-center gap-3 sm:flex-row sm:items-start">
           <img

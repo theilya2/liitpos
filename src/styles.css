@@ -879,7 +879,8 @@ html[data-update-bar="1"] .safe-bottom {
   position: fixed;
   z-index: 80;
   inset-inline: 0;
-  bottom: calc(0.75rem + var(--inset-bottom));
+  /* Top of the screen: at the bottom they covered the pay button and the total. */
+  top: calc(0.75rem + var(--inset-top));
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -985,7 +986,7 @@ html[data-update-bar="1"] .safe-bottom {
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(-8px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1055,5 +1056,99 @@ html[data-update-bar="1"] .safe-bottom {
 
   .update-bar {
     display: none !important;
+  }
+}
+
+/* Ticket toolbar: five clear actions, each a full touch target with a readable label. */
+.ticket-tool {
+  display: flex;
+  min-width: 0;
+  min-height: 3.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+  padding: 0.25rem 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.ticket-tool > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-wrap: balance;
+}
+
+.ticket-tool-accent {
+  background: var(--color-pine-soft);
+  color: var(--color-pine);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+/* On/off track for settings. In RTL the knob sits on the start (right) side when off. */
+.switch-track {
+  position: relative;
+  display: inline-flex;
+  width: 2.75rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  background: #cfc8e2;
+  transition: background 160ms ease;
+}
+
+.switch-knob {
+  position: absolute;
+  top: 0.2rem;
+  inset-inline-start: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(22, 19, 38, 0.3);
+  transition: inset-inline-start 160ms ease;
+}
+
+.switch-track.is-on {
+  background: var(--color-pine);
+}
+
+.switch-track.is-on .switch-knob {
+  inset-inline-start: 1.35rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-knob {
+    transition: none;
+  }
+}
+
+/* Sticky section switcher on long back-office pages. */
+.section-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: color-mix(in srgb, var(--color-paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.page-section {
+  scroll-margin-top: 4.25rem;
+}
+
+/* On a phone-sized register the promo shelf pushed the products down to one row.
+   Deals still apply in the ticket by themselves. */
+@container register (max-width: 30rem) {
+  .promo-shelf {
+    display: none;
   }
 }

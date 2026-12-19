@@ -1,3 +1,4 @@
+import { ModalFrame } from "@/components/pos/modal-frame";
 import { useState, type Dispatch, SetStateAction } from "react";
 import { ProductOptionsFields } from "@/components/pos/product-options-fields";
 import { compressImage } from "@/lib/pos/image";
@@ -148,11 +149,9 @@ export function ProductFormDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="product-title"
+    <ModalFrame
+      onClose={onClose}
+      labelledBy="product-title"
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
@@ -413,7 +412,6 @@ export function ProductFormDialog({
             שמירה
           </button>
         </div>
-      </form>
-    </div>
+    </ModalFrame>
   );
 }
