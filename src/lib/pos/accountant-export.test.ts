@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { accountantFileName, buildAccountantData, buildAccountantXlsx, exportMonths, salesInMonth } from "@/lib/pos/accountant-export.ts";
+import { accountantFileName, buildAccountantData, buildAccountantXlsx, exportMonths, salesInMonth, zLabel } from "@/lib/pos/accountant-export.ts";
 import type { BusinessSnapshot, CashMove, Sale, ZReport } from "@/lib/pos/types.ts";
 import { columnName, crc32, excelDate } from "@/lib/pos/xlsx.ts";
 
@@ -119,7 +119,7 @@ test("documents sheet signs credits negative and blanks voided amounts", () => {
   assert.equal(byId(2)[total], "");
   assert.deepEqual(byId(2)[cancelled], { money: 50, bold: false });
   assert.deepEqual(byId(3)[total], { money: -10, bold: false });
-  assert.equal(byId(3)[zCol], 7);
+  assert.equal(byId(3)[zCol], "7");
   const sum = docs.slice(1).reduce((acc, row) => acc + (typeof row[total] === "object" && row[total] && "money" in row[total] ? row[total].money : 0), 0);
   assert.equal(Math.round(sum * 100) / 100, 190);
 });
@@ -165,4 +165,56 @@ test("helpers", () => {
   assert.equal(crc32(new TextEncoder().encode("123456789")), 0xcbf43926);
   assert.equal(accountantFileName("2026-11", "קפה הדר"), "קפה-הדר-liitpos-2026-11.xlsx");
   assert.deepEqual(exportMonths(sales, [z1], Date.parse("2026-12-19T10:00:00Z")), ["2026-12", "2026-11"]);
+});
+
+test("tax invoice fields show the invoice number, buyer and allocation number", () => {
+  const invoiceSales = [
+    sale({
+      id: "t1",
+      number: 50,
+      createdAt: "2026-12-03T10:00:00.000Z",
+      amountDue: 11800,
+      zId: "zt",
+      originalBy: "print",
+      invoice: { type: "tax-invoice-receipt", series: 2, seq: 145, no: "2-000145", customer: { name: "חברה בע״מ", taxId: "515555555", address: "הרצל 2" }, allocationNo: "123456789" },
+    }),
+    sale({ id: "t2", number: 51, createdAt: "2026-12-04T10:00:00.000Z", amountDue: 20, invoice: { type: "tax-invoice-receipt", series: 2, seq: 146, no: "2-000146" } }),
+    sale({
+      id: "t3",
+      number: 3,
+      createdAt: "2026-12-05T10:00:00.000Z",
+      amountDue: 20,
+      kind: "credit",
+      creditOfNumber: 51,
+      originalBy: "digital",
+      invoice: { type: "tax-credit-invoice", series: 2, seq: 4, no: "2-000004", creditOfNo: "2-000146" },
+    }),
+  ];
+  const zt: ZReport = { ...z1, id: "zt", number: 40, closedAt: "2026-12-03T20:00:00.000Z", registerNo: 2, zSeq: 14, grandSales: 50000, grandCredits: 300, firstDocNo: "2-000140", lastDocNo: "2-000145" };
+  assert.equal(zLabel(zt), "2-14");
+  assert.equal(zLabel(z1), "7");
+  const data = buildAccountantData({ month: "2026-12", business, vatRate: 18, sales: invoiceSales, zReports: [zt], cashMoves: [] });
+  const docs = data.sheets[2].rows;
+  const header = docs[0] as string[];
+  const col = (name: string) => header.indexOf(name);
+  assert.equal(docs[1][col("סוג מסמך")], "חשבונית מס קבלה");
+  assert.equal(docs[1][col("מספר מסמך")], "2-000145");
+  assert.equal(docs[1][col("מספר פנימי")], 50);
+  assert.equal(docs[1][col("ח.פ. / עוסק לקוח")], "515555555");
+  assert.equal(docs[1][col("מספר הקצאה")], "123456789");
+  assert.equal(docs[1][col("מקור")], "הודפס");
+  assert.equal(docs[1][col("דוח Z")], "2-14");
+  assert.equal(docs[2][col("מקור")], "לא נמסר");
+  assert.equal(docs[3][col("סוג מסמך")], "חשבונית מס זיכוי");
+  assert.equal(docs[3][col("זיכוי למסמך")], "2-000146");
+  const summary = data.sheets[0].rows;
+  const row = (label: string) => summary.find((item) => item[0] === label);
+  assert.equal(row("חשבוניות מס קבלה / קבלות")?.[2], "2-000145 עד 2-000146");
+  assert.equal(row("חשבוניות ללקוח עסקי")?.[1], 1);
+  assert.equal(row("מסמכים עם מספר הקצאה")?.[1], 1);
+  const zRows = data.sheets[3].rows;
+  const zHeader = zRows[0] as string[];
+  assert.equal(zRows[1][0], "2-14");
+  assert.equal(zRows[1][zHeader.indexOf("חשבוניות מס קבלה")], "2-000140 עד 2-000145");
+  assert.deepEqual(zRows[1][zHeader.indexOf("מצטבר מכירות בקופה")], { money: 50000, bold: false });
 });
