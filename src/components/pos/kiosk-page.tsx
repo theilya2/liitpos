@@ -4,7 +4,6 @@ import { Accessibility, Globe, RotateCcw, SlidersHorizontal, X } from "lucide-re
 import { OptionSheet } from "@/components/pos/option-sheet";
 import { PayRing } from "@/components/pos/pay-ring";
 import { pushToast } from "@/components/pos/toasts";
-import { canSeeStore } from "@/lib/pos/access";
 import { KioskExitMark } from "@/components/pos/kiosk-exit";
 import { attractImages, kioskTiming, upsellSuggestions } from "@/lib/pos/kiosk";
 import { roundCash, roundMoney } from "@/lib/pos/money";
@@ -47,7 +46,6 @@ export function KioskPage() {
   const [pick, setPick] = useState<Pick | null>(null);
   const [pay, setPay] = useState(false);
   const [done, setDone] = useState<number | null>(null);
-  const [exitOpen, setExitOpen] = useState(false);
   const [attract, setAttract] = useState(true);
   const [attractLeave, setAttractLeave] = useState(false);
   const [review, setReview] = useState(false);
@@ -55,8 +53,6 @@ export function KioskPage() {
   const [phone, setPhone] = useState("");
   const [returning, setReturning] = useState(false);
   const sales = usePos((state) => state.sales);
-  const staff = usePos((state) => state.staff);
-  const activeStoreId = usePos((state) => state.activeStoreId);
   const navigate = useNavigate();
   const totals = pricedOrPlain(cart, products, settings.promos, null, settings.vatRate);
   const timing = kioskTiming(settings);
@@ -182,11 +178,6 @@ export function KioskPage() {
           <RotateCcw className="size-4" aria-hidden="true" />
           <span className="hidden sm:inline">{t.reorder}</span>
         </button>
-        {timing.lock ? null : (
-          <button type="button" lang="he" onClick={() => setExitOpen(true)} className="h-12 rounded-xl px-3 text-sm text-muted">
-            יציאה
-          </button>
-        )}
       </header>
       <div className="kiosk-menu scroll-pane min-h-0 flex-1 p-3">
         {menu.length === 0 ? (
@@ -466,21 +457,6 @@ export function KioskPage() {
           void navigate({ to: "/" });
         }}
       />
-      {exitOpen ? (
-        <ExitGate
-          lock={timing.lock}
-          accept={(value) => {
-            if (!timing.lock) return value === settings.code;
-            return staff.some((user) => user.active && user.role === "manager" && user.pin === value && canSeeStore(user, activeStoreId));
-          }}
-          onClose={() => setExitOpen(false)}
-          onLeave={() => {
-            setKioskLock(false);
-            lock();
-            void navigate({ to: "/" });
-          }}
-        />
-      ) : null}
     </main>
   );
 }
