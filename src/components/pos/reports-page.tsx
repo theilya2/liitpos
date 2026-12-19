@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { deliverZ } from "@/lib/pos/receipt-io";
 import { AccountantExport } from "@/components/pos/accountant-export";
 import { AttendanceReport } from "@/components/pos/attendance-report";
 import { CashSheet } from "@/components/pos/cash-sheet";
@@ -122,7 +123,9 @@ export function ReportsPage() {
     setCounted("");
     setLeft("");
     setZError("");
-    requestAnimationFrame(() => window.print());
+    void deliverZ(report).then((printed) => {
+      if (!printed) requestAnimationFrame(() => window.print());
+    });
   }
 
   return (
@@ -322,7 +325,9 @@ export function ReportsPage() {
                     type="button"
                     onClick={() => {
                       queueZPrint(report);
-                      requestAnimationFrame(() => window.print());
+                      void deliverZ(report).then((printed) => {
+                        if (!printed) requestAnimationFrame(() => window.print());
+                      });
                     }}
                     className="h-12 shrink-0 rounded-xl bg-surface px-3 text-sm ring-1 ring-line"
                   >

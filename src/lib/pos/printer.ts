@@ -27,7 +27,8 @@ export type PrintLine = {
   text: string;
   align: PrintAlign;
   bold?: boolean;
-  size?: "sm" | "md" | "lg";
+  /** xl is for kitchen order numbers. Older app builds print it as md. */
+  size?: "sm" | "md" | "lg" | "xl";
 };
 
 export type ReceiptJob = {
@@ -35,6 +36,13 @@ export type ReceiptJob = {
   paperMm: PaperWidth;
   kickDrawer: boolean;
   lines: PrintLine[];
+  /** USB device path picked in settings. Used first while it is still connected. */
+  usbDevice?: string;
+  /** Print only to the USB printer with this exact name, never to another one. */
+  strictName?: boolean;
+  /** Network printers only: raw ESC/POS over TCP. */
+  host?: string;
+  port?: number;
 };
 
 type PrintPrefs = {
@@ -183,7 +191,8 @@ export function receiptPrintLines(sale: Sale, purpose: "print" | "digital" = "pr
   return lines;
 }
 
-function printableLines(sale: Sale): PrintLine[] {
+/** Full receipt, or the compact one cut to what the printer bridge draws. */
+export function printableLines(sale: Sale): PrintLine[] {
   const full = receiptPrintLines(sale, "print");
   if (full.length <= MAX_PRINT_LINES) return full;
   return receiptPrintLines(sale, "print", true).slice(0, MAX_PRINT_LINES);
