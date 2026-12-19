@@ -8,6 +8,7 @@ import { discountLabel, discountLinesOf } from "@/lib/pos/discount-line";
 import { outboxWithoutDropped, pruneDemoSeed } from "@/lib/pos/baseline";
 import { applyDocs, catalogDoc, changesToDocs, deviceDoc, mergeOutbox, settingsDoc, snapshotDocs, staffDoc, type CloudDoc } from "@/lib/pos/docs";
 import { normalizeKioskSettings } from "@/lib/pos/kiosk";
+import { productLocaleFields } from "@/lib/pos/kiosk-i18n";
 import { normalizeIsraeliMobile } from "@/lib/pos/phone";
 import { roundMoney } from "@/lib/pos/money";
 import { activeVariants, changeStock, cleanGroups, cleanVariants, demandOf, groupsFor, hasEnough, splitStockKey, stockOnHand } from "@/lib/pos/options";
@@ -262,6 +263,7 @@ function normalizeProduct(product: Product): Product {
     barcode: typeof product.barcode === "string" ? product.barcode.slice(0, 32) : "",
     variants: cleanVariants(product.variants),
     modifierGroups: cleanGroups(product.modifierGroups),
+    ...productLocaleFields(product),
   };
 }
 

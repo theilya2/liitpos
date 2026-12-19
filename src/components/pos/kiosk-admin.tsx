@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { KioskLanguages } from "@/components/pos/kiosk-translations";
 import { compressImage } from "@/lib/pos/image";
 import { usePos } from "@/lib/pos/store";
 import type { UpsellRule } from "@/lib/pos/types";
@@ -15,6 +16,7 @@ export function KioskAdmin() {
   const [suggestId, setSuggestId] = useState("");
 
   return (
+    <>
     <section className="space-y-3 rounded-2xl bg-surface p-4 ring-1 ring-line">
       <h2 className="text-base font-semibold">מסך הקיוסק</h2>
       <p className="text-sm text-pretty text-muted">תמונות מתחלפות במסך ההמתנה, והצעות שמופיעות לפני התשלום.</p>
@@ -114,5 +116,7 @@ export function KioskAdmin() {
         ))}
       </ul>
     </section>
+    <KioskLanguages />
+    </>
   );
 }
