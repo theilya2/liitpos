@@ -6,6 +6,15 @@
 @import "@fontsource/rubik/hebrew-500.css";
 @import "@fontsource/rubik/hebrew-600.css";
 @import "@fontsource/rubik/hebrew-700.css";
+/* Arabic and Russian for the kiosk. Browsers fetch these only when such letters are on screen. */
+@import "@fontsource/rubik/arabic-400.css";
+@import "@fontsource/rubik/arabic-500.css";
+@import "@fontsource/rubik/arabic-600.css";
+@import "@fontsource/rubik/arabic-700.css";
+@import "@fontsource/rubik/cyrillic-400.css";
+@import "@fontsource/rubik/cyrillic-500.css";
+@import "@fontsource/rubik/cyrillic-600.css";
+@import "@fontsource/rubik/cyrillic-700.css";
 @import "@fontsource/rubik/latin-400.css";
 @import "@fontsource/rubik/latin-500.css";
 @import "@fontsource/rubik/latin-600.css";
@@ -1019,6 +1028,20 @@ html[data-update-bar="1"] .safe-bottom {
   to { opacity: 1; transform: none; }
 }
 
+.board-pop {
+  animation: board-pop 900ms ease-in-out 3;
+}
+
+@keyframes board-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1042,4 +1065,60 @@ html[data-update-bar="1"] .safe-bottom {
   .update-bar {
     display: none !important;
   }
+}
+
+/*
+ * Kiosk accessibility mode, turned on by the customer.
+ * The kiosk also raises the root font size to 125% while it is on.
+ * High contrast, no motion, a clear focus ring, and every control at the bottom within reach.
+ */
+.kiosk-a11y {
+  --color-paper: #ffffff;
+  --color-surface: #ffffff;
+  --color-ink: #000000;
+  --color-muted: #1f1f1f;
+  --color-line: #000000;
+  --color-pine: #2a0fb8;
+  --color-pine-ink: #ffffff;
+  --color-pine-soft: #e6e0ff;
+  --color-copper: #a3003a;
+  --color-copper-soft: #ffe4ef;
+}
+
+.kiosk-a11y *,
+.kiosk-a11y *::before,
+.kiosk-a11y *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+.kiosk-a11y :focus-visible {
+  outline: 4px solid #000000;
+  outline-offset: 3px;
+}
+
+.kiosk-a11y > .kiosk-menu {
+  order: 1;
+}
+
+.kiosk-a11y > .safe-bottom {
+  order: 2;
+}
+
+.kiosk-a11y > .kiosk-head {
+  order: 3;
+  border-top: 2px solid var(--color-line);
+  border-bottom: 0;
+}
+
+.kiosk-a11y .kiosk-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+
+.kiosk-a11y .kiosk-photo {
+  max-height: 8rem;
+}
+
+.kiosk-a11y .fixed.inset-0 {
+  align-items: flex-end;
 }

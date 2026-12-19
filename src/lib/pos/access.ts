@@ -25,5 +25,6 @@ export function areaForPath(pathname: string): Area {
   if (pathname.startsWith("/products")) return "products";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname.startsWith("/manage")) return "manage";
+  if (pathname.startsWith("/insights")) return "manage";
   return "sale";
 }

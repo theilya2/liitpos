@@ -106,9 +106,58 @@ export type ShelfRef = { kind: "product" | "category"; id: string };
 
 export type Supplier = { id: string; name: string };
 
+/** Languages the customer kiosk can show. Hebrew is the shop's own language and always on. */
+export const KIOSK_LANGS = ["he", "ar", "en", "ru"] as const;
+
+export type KioskLang = (typeof KIOSK_LANGS)[number];
+
+/** Kiosk languages other than Hebrew. Product names in these come from the owner. */
+export type ForeignLang = Exclude<KioskLang, "he">;
+
+/** A product's kiosk text in one language. `terms` holds variant, group and option names by id. */
+export type ProductText = {
+  name?: string;
+  description?: string;
+  terms?: Record<string, string>;
+};
+
+export type ProductI18n = Partial<Record<ForeignLang, ProductText>>;
+
+/** The 14 common food allergens, then diet labels. The owner ticks them per product. */
+export const ALLERGEN_TAGS = [
+  "gluten",
+  "milk",
+  "eggs",
+  "peanuts",
+  "nuts",
+  "sesame",
+  "soy",
+  "fish",
+  "crustaceans",
+  "molluscs",
+  "celery",
+  "mustard",
+  "sulphites",
+  "lupin",
+] as const;
+
+export const DIET_TAGS = ["vegan", "vegetarian", "glutenFree", "spicy"] as const;
+
+export type AllergenTag = (typeof ALLERGEN_TAGS)[number];
+
+export type DietTag = (typeof DIET_TAGS)[number];
+
+export type ProductTag = AllergenTag | DietTag;
+
 export type Product = {
   id: string;
   name: string;
+  /** Short Hebrew description for the kiosk. Empty on older products. */
+  description?: string;
+  /** Kiosk text in Arabic, English and Russian. Missing parts fall back to Hebrew. */
+  i18n?: ProductI18n;
+  /** Allergens and diet labels shown on the kiosk. Empty on older products. */
+  tags?: ProductTag[];
   price: number;
   /** What the shop paid. Missing on older products. */
   cost?: number;
@@ -264,7 +313,15 @@ export type Sale = {
   /** Register that made the sale. Missing on sales from before numbered registers. */
   registerNo?: number;
   registerName?: string;
-  kioskStatus?: "new" | "done" | null;
+  /**
+   * Preparation flow. Kiosk orders start at "new"; register orders only when
+   * the owner sends them to the kitchen too. Null means nothing to prepare.
+   */
+  kioskStatus?: PrepStatus | null;
+  /** When the order reached its current preparation status. */
+  prepAt?: string;
+  /** Mobile the customer typed at the kiosk, E.164. Used for "order again". */
+  customerPhone?: string;
   /** Unguessable id for the public receipt page. Missing on sales from before SMS links. */
   publicToken?: string;
   /** Tax document number and buyer. See SaleInvoice. */
@@ -272,6 +329,8 @@ export type Sale = {
   /** How the original (מקור) was handed over. Every later copy is marked העתק. Missing until then. */
   originalBy?: "print" | "digital";
 };
+
+export type PrepStatus = "new" | "preparing" | "ready" | "done";
 
 export type Settings = BusinessSnapshot & {
   vatRate: number;
@@ -297,7 +356,15 @@ export type Settings = BusinessSnapshot & {
   /** Pin the Android app so a customer cannot leave it. */
   kioskLock?: boolean;
   kioskSlides?: KioskSlide[];
+  /** Languages offered on the kiosk. Hebrew is always first. Missing means all four. */
+  kioskLangs?: KioskLang[];
   upsellRules?: UpsellRule[];
+  /** Register sales also go to the kitchen screen, not only kiosk orders. */
+  kitchenAll?: boolean;
+  /** Customers can order from their phone and pay at pickup. */
+  ordering?: boolean;
+  /** Secret part of the public order link. Empty until ordering is first turned on. */
+  orderToken?: string;
   /** Automatic promotions. Missing on registers that have not set any. */
   promos?: Promo[];
   /** Ordered top shelf. Missing means products still use their own shelf flag. */
@@ -504,6 +571,28 @@ export type Branch = {
   punches: TimePunch[];
   /** Store-credit notes. Older registers load this as an empty list. */
   credits: StoreCredit[];
+  /** Orders from the customer phone page. Older registers load this as an empty list. */
+  preorders?: PreOrder[];
+};
+
+export type PreOrderStatus = "new" | "accepted" | "ready" | "done" | "rejected";
+
+/** An order a customer placed from their phone, paid at pickup. */
+export type PreOrder = {
+  id: string;
+  /** Short number for the customer and the pickup board, 1-999. */
+  number: number;
+  createdAt: string;
+  name: string;
+  /** E.164 mobile. */
+  phone: string;
+  note: string;
+  /** "HH:MM" for a pickup time, empty for as soon as possible. */
+  pickupAt: string;
+  lines: SaleLine[];
+  total: number;
+  status: PreOrderStatus;
+  statusAt: string;
 };
 
 export type Role = "cashier" | "shift" | "manager";

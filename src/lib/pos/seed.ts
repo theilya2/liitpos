@@ -1,3 +1,4 @@
+import { productLocaleFields } from "@/lib/pos/kiosk-i18n";
 import { computeTotals, roundCash, roundMoney } from "@/lib/pos/money";
 import type { Branch, Category, ClubMember, Extra, PaymentMethod, Product, Promo, Sale, Settings, Shelf, StaffUser } from "@/lib/pos/types";
 
@@ -180,6 +181,7 @@ export function cloneProducts(): Product[] {
     shelf: product.shelf ?? demoShelf(product.id) ?? "off",
     kiosk: product.kiosk ?? demoKiosk(product.id),
     extras: product.extras ?? demoExtras(product.id),
+    ...productLocaleFields(product),
   }));
 }
 
