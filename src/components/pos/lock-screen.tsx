@@ -258,7 +258,7 @@ export function LockScreen() {
 
 function PinDots({ filled, total, glyph = "dot", digits = "" }: { filled: number; total: number; glyph?: "dot" | "digit"; digits?: string }) {
   return (
-    <div className="pin-dots" dir="ltr" aria-label={glyph === "digit" ? digits.padEnd(total, "·") : `${filled} מתוך ${total}`}>
+    <div className="pin-dots" dir="ltr" role="img" aria-label={glyph === "digit" ? digits.padEnd(total, "·") : `${filled} מתוך ${total}`}>
       {Array.from({ length: total }, (_, index) => (
         <span key={index} className={index < filled ? "pin-dot pin-dot-filled" : "pin-dot"}>
           {glyph === "digit" && digits[index] ? digits[index] : ""}
