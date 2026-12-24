@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { BarChart3, Boxes, ChefHat, Lightbulb, LockKeyhole, Receipt, Settings2, ShoppingCart } from "lucide-react";
+import { BarChart3, Boxes, ChefHat, Lightbulb, LockKeyhole, MoreHorizontal, Receipt, Settings2, ShoppingCart } from "lucide-react";
 import { AppUpdateBanner } from "@/components/pos/app-update";
 import { CloudSync, RegisterMark, SyncIndicator } from "@/components/pos/cloud-bar";
 import { areaForPath, can } from "@/lib/pos/access";
@@ -9,6 +9,8 @@ import { canUseBusiness } from "@/lib/pos/demo";
 import { clearSessionToken, isNativeApp, prepareNative, readSessionToken, readStoredCloudOrigin, writeCloudUrl } from "@/lib/pos/native";
 import { CustomerMirror } from "@/components/pos/customer-mirror";
 import { LockScreen } from "@/components/pos/lock-screen";
+import { Overlay } from "@/components/pos/sheet";
+import { usePayMode } from "@/lib/pos/pay-mode";
 import { ReceiptView } from "@/components/pos/receipt";
 import { ZReportView } from "@/components/pos/z-report";
 import { currentUser, ensureReady, isWeekLocked, usePos } from "@/lib/pos/store";
@@ -90,34 +92,66 @@ function BootScreen() {
   return (
     <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-paper text-ink">
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pine text-2xl font-bold text-pine-ink">₪</div>
-      <h1 className="text-2xl font-semibold">קופהקל</h1>
+      <h1 className="text-2xl font-semibold">Liitpos</h1>
       <p className="text-muted">פותחים את המגירה…</p>
     </main>
   );
 }
 
-function navClass(active: boolean, side: boolean) {
-  const base = side
-    ? "flex w-full min-h-12 flex-col items-center justify-center gap-2 rounded-2xl px-1 text-xs"
-    : "flex min-h-12 min-w-12 flex-1 flex-col items-center justify-center gap-2 rounded-2xl px-1 text-xs";
-  return `${base} ${active ? "bg-pine-soft font-semibold text-pine" : "text-muted"}`;
-}
-
-function NavLinks({ side, role }: { side: boolean; role: Role }) {
+function TopNav({ role }: { role: Role }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const items = NAV.filter((item) => can(role, item.area));
   return (
     <>
-      {items.map((item) => {
-        const Icon = item.icon;
+      {NAV.filter((item) => can(role, item.area)).map((item) => {
         const active = pathname === item.to;
         return (
-          <Link key={item.to} to={item.to} className={navClass(active, side)} aria-current={active ? "page" : undefined}>
-            <Icon className="size-6" strokeWidth={1.75} />
+          <Link key={item.to} to={item.to} className={`top-link ${active ? "bg-pine" : ""}`} aria-current={active ? "page" : undefined}>
+            {item.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+/** Four screens and «עוד». Everything else, and the lock, sits in the sheet, so no label is cut off. */
+function BottomNav({ role, onLock }: { role: Role; onLock: () => void }) {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const [open, setOpen] = useState(false);
+  const items = NAV.filter((item) => can(role, item.area));
+  const rest = items.slice(4);
+  const base = "flex min-h-13 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 text-xs";
+  return (
+    <>
+      {items.slice(0, 4).map((item) => {
+        const active = pathname === item.to;
+        return (
+          <Link key={item.to} to={item.to} className={`${base} ${active ? "bg-pine-soft font-semibold text-pine" : "text-muted"}`} aria-current={active ? "page" : undefined}>
+            <item.icon className="size-6" strokeWidth={1.75} aria-hidden="true" />
             <span className="nav-label">{item.label}</span>
           </Link>
         );
       })}
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={`${base} ${rest.some((item) => item.to === pathname) ? "bg-pine-soft font-semibold text-pine" : "text-muted"}`}>
+        <MoreHorizontal className="size-6" strokeWidth={1.75} aria-hidden="true" />
+        <span className="nav-label">עוד</span>
+      </button>
+      {open ? (
+        <Overlay title="עוד" onClose={() => setOpen(false)}>
+          <div className="space-y-2">
+            {rest.map((item) => (
+              <Link key={item.to} to={item.to} replace onClick={() => setOpen(false)} className="flex min-h-14 items-center gap-3 rounded-2xl bg-key px-4 text-base font-semibold">
+                <item.icon className="size-5" aria-hidden="true" />
+                {item.label}
+              </Link>
+            ))}
+            <button type="button" onClick={onLock} className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-key px-4 text-base font-semibold">
+              <LockKeyhole className="size-5" aria-hidden="true" />
+              נעילה
+            </button>
+          </div>
+        </Overlay>
+      ) : null}
     </>
   );
 }
@@ -134,6 +168,7 @@ export function PosFrame({ children }: { children: ReactNode }) {
   const activeStoreId = usePos((state) => state.activeStoreId);
   const lastGoodSync = usePos((state) => state.lastGoodSync);
   const appliedReleaseAt = usePos((state) => state.appliedReleaseAt);
+  const paying = usePayMode((state) => state.open);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -237,19 +272,18 @@ export function PosFrame({ children }: { children: ReactNode }) {
       <AppUpdateBanner />
       <CustomerMirror />
       <CloudSync />
-      <div className="pos-frame shell-safe flex-row overflow-hidden">
-        <nav className="no-print hidden w-24 shrink-0 flex-col gap-2 border-e border-line bg-surface p-2 lg:flex">
-          <div className="mb-2 flex flex-col items-center px-1 pt-2 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-pine text-lg font-bold text-pine-ink">₪</span>
-            <span className="mt-2 text-sm font-semibold">קופהקל</span>
-            <span className="mt-1 line-clamp-2 text-xs text-muted">{user.name}</span>
-          </div>
-          <NavLinks side role={user.role} />
-          <button type="button" onClick={lock} className="mt-auto flex min-h-12 flex-col items-center justify-center gap-2 rounded-2xl text-xs text-muted">
-            <LockKeyhole className="size-5" />
-            נעילה
+      <div className="pos-frame shell-safe overflow-hidden">
+        <header className="top-bar no-print">
+          <span className="text-2xl font-bold">Liitpos</span>
+          <nav aria-label="ראשי" inert={paying} className={`flex shrink-0 gap-0.5 ${paying ? "opacity-45" : ""}`}>
+            <TopNav role={user.role} />
+          </nav>
+          <div id="sale-search" className="flex min-w-0 flex-1" />
+          <span className="hidden max-w-40 truncate text-sm xl:block">{user.name}</span>
+          <button type="button" onClick={lock} disabled={paying} aria-label="נעילה" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-deep-soft disabled:opacity-45">
+            <LockKeyhole className="size-5" aria-hidden="true" />
           </button>
-        </nav>
+        </header>
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {pathname === "/" || pathname === "/manage" ? null : (
             <div className="no-print flex h-9 shrink-0 items-center gap-2 px-3">
@@ -272,9 +306,11 @@ export function PosFrame({ children }: { children: ReactNode }) {
               </main>
             )}
           </div>
-          <nav className="app-nav-bottom safe-bottom no-print flex shrink-0 gap-2 border-t border-line bg-surface px-2 pt-2 lg:hidden">
-            <NavLinks side={false} role={user.role} />
-          </nav>
+          {paying ? null : (
+            <nav aria-label="ראשי" className="app-nav-bottom safe-bottom no-print flex shrink-0 gap-1 border-t border-line bg-surface px-2 py-1 lg:hidden">
+              <BottomNav role={user.role} onLock={lock} />
+            </nav>
+          )}
         </div>
       </div>
       {receiptToPrint ? (

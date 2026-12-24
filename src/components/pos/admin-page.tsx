@@ -208,7 +208,7 @@ function Panel({ onLogout }: { onLogout: () => void }) {
     <main className="page-enter mx-auto flex min-h-full w-full max-w-3xl flex-col">
       <header className="flex items-start justify-between gap-3 px-4 py-4">
         <div>
-          <p className="text-xs font-semibold text-pine">קופהקל</p>
+          <p className="text-xs font-semibold text-pine">Liitpos</p>
           <h1 className="text-2xl font-semibold">לוח בקרה</h1>
           <p className="text-sm text-muted">בעלים</p>
         </div>
@@ -500,7 +500,7 @@ function Panel({ onLogout }: { onLogout: () => void }) {
                 <img src="/favicon.svg" alt="" className="h-14 w-14 rounded-xl" />
               )}
               <div>
-                <p className="text-sm text-muted">לוגו לכניסה, למסך המכירה ולפינת הקיוסק. בלי לוגו מוצג הסמל של קופהקל.</p>
+                <p className="text-sm text-muted">לוגו לכניסה, למסך המכירה ולפינת הקיוסק. בלי לוגו מוצג הסמל של Liitpos.</p>
                 <div className="mt-1 flex gap-2">
                   <label className="flex h-12 cursor-pointer items-center rounded-xl bg-paper px-3 text-sm text-ink ring-1 ring-line">
                     העלאה

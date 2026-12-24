@@ -33,6 +33,13 @@
   --color-pine-soft: #efe8ff;
   --color-copper: #e11d63;
   --color-copper-soft: #ffe4ef;
+  /* Register roles: dark chrome, the one next action, deals, quiet buttons, ground. */
+  --color-deep: #1e1147;
+  --color-deep-soft: #37276b;
+  --color-sun: #ffd23f;
+  --color-deal: #9d174d;
+  --color-key: #f1edfb;
+  --color-ground: #e9e3f8;
 
   --radius-tile: 1.15rem;
 }
@@ -49,11 +56,7 @@
 
   body {
     margin: 0;
-    background:
-      radial-gradient(900px 420px at 100% -8%, rgba(255, 61, 138, 0.1), transparent 58%),
-      radial-gradient(760px 460px at -12% 0%, rgba(91, 53, 245, 0.08), transparent 55%),
-      radial-gradient(680px 380px at 50% 120%, rgba(0, 186, 255, 0.06), transparent 50%),
-      var(--color-paper);
+    background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
     text-wrap: pretty;
@@ -118,10 +121,6 @@
   color: var(--color-ink);
 }
 
-.pos-frame.shell-safe {
-  flex-direction: row;
-}
-
 .safe-bottom {
   padding-bottom: var(--inset-bottom);
 }
@@ -132,8 +131,54 @@
   -webkit-overflow-scrolling: touch;
 }
 
-/* Register: products take the start side, one ticket on the end.
-   The keypad is a sheet, not a third column. */
+/* Dark bar above every screen on a wide register. The sale screen puts its search in it. */
+.top-bar {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.75rem;
+  padding-inline: 1rem;
+  background: var(--color-deep);
+  color: #fff;
+}
+
+@media (min-width: 64rem) {
+  .top-bar {
+    display: flex;
+  }
+}
+
+.top-link {
+  display: flex;
+  height: 2.75rem;
+  align-items: center;
+  border-radius: 0.65rem;
+  padding-inline: clamp(0.5rem, 0.9vw, 0.85rem);
+  font-weight: 500;
+}
+
+.top-bar :focus-visible,
+.register-ticket > button:focus-visible {
+  outline-color: var(--color-sun);
+}
+
+.sale-search {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+
+.top-bar .sale-search {
+  background: var(--color-deep-soft);
+  box-shadow: none;
+}
+
+.sale-search::placeholder {
+  color: currentColor;
+  opacity: 0.8;
+}
+
+/* Register: categories (or payment methods), products (or the payment), and the ticket. */
 .register-frame {
   container: register / size;
   display: flex;
@@ -141,6 +186,7 @@
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  background: var(--color-ground);
 }
 
 .register {
@@ -148,90 +194,462 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  gap: 0.5rem;
-  padding: 0.35rem 0.5rem 0.5rem;
   overflow: hidden;
-  grid-template-columns: minmax(0, 1fr) minmax(18.5rem, 26rem);
+  grid-template-columns: clamp(6.25rem, 11.5cqw, 9.25rem) minmax(0, 1fr) clamp(19rem, 36cqw, 26.5rem);
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "catalog ticket";
+  grid-template-areas: "rail catalog ticket";
 }
 
-.register-catalog { grid-area: catalog; }
-.register-ticket { grid-area: ticket; }
+.register-rail {
+  grid-area: rail;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+  padding: 0.875rem;
+  padding-inline-end: 0;
+  scrollbar-width: none;
+}
 
-@container register (max-width: 44rem) {
-  .register {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(15.5rem, 46%);
-    grid-template-areas:
-      "catalog"
-      "ticket";
+.rail-key {
+  display: flex;
+  flex: 1 0 3.25rem;
+  max-height: 7rem;
+  min-width: 0;
+  align-items: flex-end;
+  border-radius: 0.875rem;
+  padding: 0.65rem;
+  font-size: clamp(0.9rem, 1.35cqw, 1.15rem);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.rail-method {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* No room for an icon beside the longest method name. */
+@container register (max-width: 72rem) {
+  .rail-method > svg {
+    display: none;
   }
 }
 
-.register-panel {
+.register-catalog {
+  grid-area: catalog;
   display: flex;
   min-height: 0;
   min-width: 0;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 1rem;
+  gap: 0.625rem;
+  padding: 0.875rem;
 }
 
-.register-keypad {
-  container: keypad / size;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
-.keypad-fit {
+.register-ticket {
+  grid-area: ticket;
   display: flex;
+  min-height: 0;
+  min-width: 0;
   flex-direction: column;
-  min-height: 100%;
+  gap: 0.75rem;
+  background: var(--color-pine);
+  padding: 0.875rem;
 }
 
-.keypad-stack {
+.receipt {
   display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.receipt-paper {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.6rem;
+  border-radius: 0.875rem 0.875rem 0 0;
+  background: #fff;
+  padding: 0.75rem 0.75rem 0.4rem;
+}
+
+.receipt-body,
+.register-catalog .scroll-pane {
+  scrollbar-width: thin;
+}
+
+.receipt-body {
+  min-height: 0;
+  flex: 1 1 auto;
+  border-top: 2px dashed #c9c0e0;
+}
+
+.line-sum {
+  min-width: 4rem;
+  text-align: end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ticket-tools {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1.4fr 1.15fr 0.8fr;
+  gap: 0.375rem;
+}
+
+.ticket-tool {
+  min-width: 0;
+  min-height: 2.75rem;
+  border-radius: 0.65rem;
+  background: var(--color-key);
+  padding-inline: 0.15rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.ticket-tool.is-deal {
+  background: var(--color-copper-soft);
+  color: var(--color-deal);
+}
+
+.ticket-close {
+  display: none;
+}
+
+.ticket-sum {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  column-gap: 0.75rem;
+  color: #fff;
+}
+
+.ticket-total {
+  margin-inline-start: auto;
+  font-size: clamp(2.25rem, min(4.7cqw, 9cqh), 3.75rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pay-main {
+  flex: none;
+  min-height: clamp(3.5rem, 11cqh, 5.25rem);
+}
+
+.ticket-bar {
+  display: none;
+}
+
+.pay-board {
+  display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 0.5rem;
-  margin-block: auto;
-  padding: 0.5rem;
+  border-radius: 1.1rem;
+  background: var(--color-deep);
+  color: #fff;
+  padding: clamp(0.6rem, 2cqh, 1.25rem) clamp(0.875rem, 2cqw, 1.5rem);
+}
+
+.pay-board-split {
+  flex: none;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.pay-given {
+  font-size: clamp(1.5rem, min(3.2cqw, 6cqh), 2.5rem);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-figure {
+  font-size: clamp(2.5rem, min(6.6cqw, 12cqh), 5.5rem);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-bill {
+  min-height: clamp(2.75rem, 8cqh, 4rem);
+  font-size: clamp(1rem, 1.8cqw, 1.4rem);
+}
+
+.pay-keys {
+  flex: 1 1 auto;
+  min-height: 11.75rem;
+}
+
+.pay-keys .numpad {
+  width: 100%;
+  height: 100%;
+  gap: 0.5rem;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+
+.pay-keys .numpad-key {
+  height: auto;
+  min-height: 2.5rem;
+  background: #fff;
+  box-shadow: none;
+  font-size: clamp(1.4rem, 2.8cqw, 2.25rem);
+}
+
+.pay-pane {
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Phone and portrait: products fill the screen, the ticket opens over them. */
+@container register (max-width: 44rem) {
+  .register {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "rail"
+      "catalog";
+  }
+
+  .register-rail {
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.4rem;
+    padding: 0.6rem 0.75rem 0;
+  }
+
+  .rail-key {
+    flex: none;
+    min-height: 2.75rem;
+    align-items: center;
+    border-radius: 0.7rem;
+    padding: 0 0.85rem;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+
+  .register-catalog {
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .register:not(.is-paying) > .register-catalog {
+    padding-bottom: 0;
+  }
+
+  .register:not(.is-paying) > .register-ticket {
+    display: none;
+  }
+
+  .register.is-ticket {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "ticket";
+  }
+
+  .register.is-ticket > .register-rail,
+  .register.is-ticket > .register-catalog {
+    display: none;
+  }
+
+  .register.is-ticket > .register-ticket {
+    display: flex;
+  }
+
+  .ticket-close {
+    display: flex;
+  }
+
+  .ticket-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.75rem;
+    margin-inline: -0.75rem;
+    background: var(--color-pine);
+    color: #fff;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .register.is-paying {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "rail"
+      "catalog"
+      "ticket";
+  }
+
+  .is-paying > .register-rail {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .is-paying .rail-method {
+    justify-content: center;
+    padding: 0 0.25rem;
+    font-size: 0.875rem;
+    line-height: 1.05;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .is-paying .rail-method > svg,
+  .is-paying .receipt-lines,
+  .is-paying .receipt > svg {
+    display: none;
+  }
+
+  .is-paying > .register-ticket {
+    gap: 0.5rem;
+    padding: 0.6rem 0.75rem calc(0.6rem + var(--inset-bottom));
+  }
+
+  .is-paying .receipt-paper {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    max-height: 34cqh;
+    border-radius: 0.875rem;
+    padding: 0.4rem;
+  }
+
+  .is-paying .receipt-paper > button {
+    align-self: start;
+    padding-inline: 0.5rem 0.9rem;
+  }
+
+  .is-paying .receipt-paper > ul {
+    grid-column: 1 / -1;
+    padding-inline: 0.5rem;
+  }
+
+  /* The open customer form needs the full width of the paper. */
+  .is-paying .receipt-body:has(input) {
+    grid-column: 1 / -1;
+  }
+
+  .is-paying .receipt-body {
+    border-top: 0;
+  }
+
+  .is-paying .receipt-body > * {
+    margin-top: 0;
+  }
+
+  .pay-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .product-grid {
   display: grid;
-  /* ~6 columns on a 1280 register, ~4 on 1024. Cards stay near this width on larger screens. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 100px), 1fr));
-  gap: 6px;
-  align-content: start;
-  align-items: stretch;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.4rem), 1fr));
+  grid-auto-rows: 9.75rem;
+  gap: 0.5rem;
+}
+
+@container register (min-width: 44rem) {
+  .product-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.75rem), 1fr));
+    grid-auto-rows: 11.75rem;
+    gap: 0.625rem;
+  }
 }
 
 .product-card {
-  min-width: 0;
-}
-
-.product-card .product-photo {
-  aspect-ratio: 1;
-  width: 100%;
-  height: auto;
-  margin: 0;
-  border-radius: 0;
-  flex: none;
-}
-
-.promo-strip {
+  position: relative;
   display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  overscroll-behavior: contain;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 4px solid transparent;
+  border-radius: 1rem;
+  text-align: start;
 }
 
-.promo-strip .promo-card {
-  flex: 0 0 12.5rem;
-  height: 5.75rem;
-  min-height: 5.75rem;
+.product-card.is-picked {
+  border-color: var(--color-pine);
+}
+
+.product-photo {
+  display: block;
+  width: 100%;
+  height: 56%;
+  flex: none;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+
+.product-text {
+  display: flex;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.15rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.product-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.product-name-big {
+  -webkit-line-clamp: 4;
+  padding-inline-end: 1.25rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.product-price {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container register (min-width: 60rem) {
+  .product-name { font-size: 0.95rem; }
+  .product-name-big { font-size: 1.5rem; line-height: 1.1; }
+  .product-price { font-size: 1.2rem; }
+}
+
+.product-qty {
+  position: absolute;
+  top: 0.35rem;
+  inset-inline-end: 0.35rem;
+  display: flex;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.65rem;
+  background: var(--color-pine);
+  color: #fff;
+  padding-inline: 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .shelf-grid {
@@ -244,15 +662,6 @@
   .shelf-grid {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
     gap: 0.75rem;
-  }
-}
-
-/* Short registers keep the same two zones and just tighten the promo strip. */
-@container register (max-height: 36rem) {
-  .promo-strip .promo-card {
-    height: 4.5rem;
-    min-height: 4.5rem;
-    flex-basis: 11rem;
   }
 }
 
@@ -671,26 +1080,12 @@ html[data-update-bar="1"] .safe-bottom {
 }
 
 /* Vivid shop-floor chrome. Motion is transform and opacity only. */
-.bg-pine {
-  background-image: linear-gradient(135deg, #5326f5 0%, #7c3aed 52%, #ff3d8a 145%);
-  box-shadow: 0 10px 22px -14px rgba(83, 38, 245, 0.9);
-}
-
-.register-panel,
-.rounded-2xl.bg-surface.ring-1,
-.rounded-3xl.bg-surface {
-  border-radius: 1.35rem;
-  box-shadow: 0 18px 40px -28px rgba(48, 20, 90, 0.55);
-}
-
-.register-panel,
 .lock-board {
   background: var(--color-surface);
 }
 
 .lock-board {
   border-radius: 1.75rem;
-  box-shadow: 0 24px 50px -32px rgba(48, 20, 90, 0.45);
 }
 
 .register-frame,
@@ -702,57 +1097,8 @@ html[data-update-bar="1"] .safe-bottom {
 }
 
 .lock-screen {
-  background:
-    radial-gradient(520px 280px at 85% 0%, rgba(255, 61, 138, 0.12), transparent 70%),
-    radial-gradient(480px 320px at 0% 18%, rgba(91, 53, 245, 0.1), transparent 68%),
-    var(--color-paper);
+  background: var(--color-ground);
 }
-
-.lock-logo,
-.kiosk-cta {
-  animation: cta-pulse 1.8s ease-in-out infinite;
-}
-
-.lock-key,
-.numpad-key {
-  box-shadow: 0 8px 16px -14px rgba(40, 16, 80, 0.65);
-}
-
-.promo-card {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(160deg, #efe8ff 0%, #ffffff 42%, #ffe4f1 100%);
-}
-
-.promo-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, 0.72) 50%, transparent 68%);
-  transform: translateX(-130%);
-  animation: shimmer 2.8s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.promo-badge {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  border-radius: 999px;
-  background-image: linear-gradient(135deg, #5326f5, #ff3d8a);
-  padding: 0.1rem 0.55rem;
-  color: #fff;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 2) { background: #ffe8d6; color: #9a3412; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 3) { background: #ffe4ef; color: #9d174d; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 4) { background: #e0f7ff; color: #0e7490; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 5) { background: #e7fbe9; color: #166534; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 6) { background: #efe8ff; color: #5b21b6; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 7) { background: #fff4c2; color: #92400e; }
-.chip-row > button:not(.text-pine-ink):nth-child(7n + 1) { background: #ffe7f3; color: #9d174d; }
 
 .fly-chip {
   position: fixed;
@@ -763,7 +1109,7 @@ html[data-update-bar="1"] .safe-bottom {
   margin: -1.3rem 0 0 -1.3rem;
   place-items: center;
   border-radius: 999px;
-  background-image: linear-gradient(135deg, #5326f5, #ff3d8a);
+  background: var(--color-pine);
   color: #fff;
   font-weight: 700;
   pointer-events: none;
@@ -775,8 +1121,6 @@ html[data-update-bar="1"] .safe-bottom {
 }
 
 .deal-in {
-  border-radius: 0.7rem;
-  background: linear-gradient(90deg, transparent, rgba(255, 61, 138, 0.18), transparent);
   animation: deal-in 380ms ease both;
 }
 
@@ -799,7 +1143,7 @@ html[data-update-bar="1"] .safe-bottom {
   height: 3.4rem;
   place-items: center;
   border-radius: 999px;
-  background-image: linear-gradient(135deg, #12b886, #5b35f5);
+  background: var(--color-pine);
   color: #fff;
   font-size: 1.7rem;
   font-weight: 700;
@@ -842,15 +1186,6 @@ html[data-update-bar="1"] .safe-bottom {
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
-}
-
-@keyframes cta-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
-}
-
-@keyframes shimmer {
-  to { transform: translateX(130%); }
 }
 
 @keyframes fly-chip {
@@ -1068,40 +1403,6 @@ html[data-update-bar="1"] .safe-bottom {
   }
 }
 
-/* Ticket toolbar: five clear actions, each a full touch target with a readable label. */
-.ticket-tool {
-  display: flex;
-  min-width: 0;
-  min-height: 3.25rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.2rem;
-  border-radius: 0.75rem;
-  background: var(--color-paper);
-  padding: 0.25rem 0.15rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.1;
-  text-align: center;
-  box-shadow: inset 0 0 0 1px var(--color-line);
-}
-
-.ticket-tool > span {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-wrap: balance;
-}
-
-.ticket-tool-accent {
-  background: var(--color-pine-soft);
-  color: var(--color-pine);
-  font-weight: 600;
-  box-shadow: none;
-}
-
 /* On/off track for settings. In RTL the knob sits on the start (right) side when off. */
 .switch-track {
   position: relative;
@@ -1152,14 +1453,6 @@ html[data-update-bar="1"] .safe-bottom {
 
 .page-section {
   scroll-margin-top: 4.25rem;
-}
-
-/* On a phone-sized register the promo shelf pushed the products down to one row.
-   Deals still apply in the ticket by themselves. */
-@container register (max-width: 30rem) {
-  .promo-shelf {
-    display: none;
-  }
 }
 
 /*
