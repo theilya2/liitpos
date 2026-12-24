@@ -14,6 +14,7 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
 import java.io.ByteArrayOutputStream;
@@ -49,6 +50,19 @@ public class MainActivity extends BridgeActivity {
         usbPrinters = new UsbPrinters(this, emitter);
         usbPrinters.register();
         networkPrinters = new NetworkPrinters(emitter);
+        // Back goes to the page first, where it closes the open dialog or payment.
+        // With nothing left to go back to, the register steps aside and stays alive.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                WebView webView = getBridge().getWebView();
+                webView.evaluateJavascript("Boolean(window.liitposBack && window.liitposBack())", (closed) -> {
+                    if ("true".equals(closed)) return;
+                    if (webView.canGoBack()) webView.goBack();
+                    else moveTaskToBack(true);
+                });
+            }
+        });
     }
 
     @Override

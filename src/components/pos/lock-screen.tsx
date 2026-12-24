@@ -126,7 +126,7 @@ export function LockScreen() {
             <div className="flex items-center gap-3">
               <span className="lock-logo flex items-center justify-center rounded-2xl bg-pine font-bold text-pine-ink">₪</span>
               <div className="min-w-0">
-                <h1 className="text-2xl font-semibold">קופהקל</h1>
+                <h1 className="text-2xl font-semibold">Liitpos</h1>
                 <p className="truncate text-sm text-muted">{view.kind === "unpaired" ? "ממתינים לחיבור" : view.kind === "loading" ? "טוענים את העסק…" : "החיבור לעסק נכשל"}</p>
               </div>
             </div>
@@ -165,7 +165,7 @@ export function LockScreen() {
               <span className="lock-logo flex items-center justify-center rounded-2xl bg-pine font-bold text-pine-ink">₪</span>
             )}
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold">קופהקל</h1>
+              <h1 className="text-2xl font-semibold">Liitpos</h1>
               <p className="truncate text-sm text-muted">{business ? business.settings.businessName : "מזהה העסק"}</p>
             </div>
           </div>

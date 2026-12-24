@@ -5,7 +5,7 @@ import { PosFrame } from "@/components/pos/shell";
 import { ToastHost } from "@/components/pos/toasts";
 import appCss from "../styles.css?url";
 
-const APP_NAME = "קופהקל";
+const APP_NAME = "Liitpos";
 
 export const Route = createRootRoute({
   head: () => ({

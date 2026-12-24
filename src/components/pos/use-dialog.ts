@@ -63,8 +63,20 @@ function onPopState() {
   schedule();
 }
 
+/**
+ * The Android app asks this before anything else on Back. The web view skips
+ * history entries added without a touch, so history alone is not enough there.
+ */
+function closeTop(): boolean {
+  const top = stack[stack.length - 1];
+  if (!top) return false;
+  closers.get(top)?.();
+  return true;
+}
+
 function listen() {
   if (listening || typeof window === "undefined") return;
+  (window as Window & { liitposBack?: () => boolean }).liitposBack = closeTop;
   window.addEventListener("popstate", onPopState);
   listening = true;
 }

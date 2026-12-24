@@ -15,7 +15,7 @@ public final class UpdateFlow {
     public static final String INSECURE_REDIRECT = "ההפניה של ההורדה לא מאובטחת.";
     public static final String TOO_MANY_REDIRECTS = "ההורדה נכשלה אחרי יותר מדי הפניות.";
     public static final String CORRUPT = "קובץ העדכון פגום.";
-    public static final String WRONG_PACKAGE = "הקובץ אינו עדכון של קופהקל.";
+    public static final String WRONG_PACKAGE = "הקובץ אינו עדכון של Liitpos.";
     public static final String UNSIGNED = "קובץ העדכון לא חתום.";
     public static final String SIGNATURE_MISMATCH = "חבילת העדכון לא חתומה כמו האפליקציה הזו.";
     public static final String NOT_NEWER = "הגרסה בקובץ אינה חדשה יותר מהמותקנת.";
