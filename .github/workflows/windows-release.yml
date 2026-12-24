@@ -1,0 +1,55 @@
+name: Windows release
+
+# Tag windows-v<version in windows/package.json>. Always a pre-release: registers
+# read releases/latest for the Android APK, so this must never become the latest.
+on:
+  push:
+    tags: ["windows-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check version
+        run: |
+          version="$(node -p "require('./windows/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "windows-v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match windows/package.json $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Install npm dependencies
+        run: npm ci && npm --prefix windows ci
+
+      - name: Test
+        run: npm --prefix windows test
+
+      - name: Build trial installer
+        run: node scripts/build-windows.mjs --trial
+
+      - name: Build installer
+        run: node scripts/build-windows.mjs
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
+            --title "Liitpos Windows $VERSION" \
+            --notes "Liitpos-Setup is the register. Liitpos-Trial-Setup is a demo with sample data." \
+            "dist/windows/Liitpos-Setup-$VERSION.exe" \
+            "dist/windows/Liitpos-Trial-Setup-$VERSION.exe"
