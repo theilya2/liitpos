@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import type { FormEvent, ReactNode } from "react";
 import { X } from "lucide-react";
 import { useDialog } from "@/components/pos/use-dialog";
@@ -46,8 +47,8 @@ export function ModalFrame({
     </button>
   ) : null;
   return (
-    <div
-      className={`fixed inset-0 ${zIndex} flex items-end justify-center bg-ink/40 sm:items-center`}
+    <DialogLayer
+      className={zIndex}
       role="presentation"
       onClick={(event) => {
         if (backdropCloses && event.target === event.currentTarget) onClose();
@@ -64,6 +65,6 @@ export function ModalFrame({
           {children}
         </div>
       )}
-    </div>
+    </DialogLayer>
   );
 }

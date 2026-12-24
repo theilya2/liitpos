@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import { useEffect, useState } from "react";
 import { BackOfficeExtras } from "@/components/pos/back-office-extras";
 import { pushToast } from "@/components/pos/toasts";
@@ -425,7 +426,7 @@ function Panel({ onLogout }: { onLogout: () => void }) {
       </div>
 
       {businessDraft ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
+        <DialogLayer>
           <form
             className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-4 sm:rounded-3xl"
             onSubmit={(event) => {
@@ -534,11 +535,11 @@ function Panel({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
           </form>
-        </div>
+        </DialogLayer>
       ) : null}
 
       {userDraft ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
+        <DialogLayer>
           <form
             className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-4 sm:rounded-3xl"
             onSubmit={(event) => {
@@ -630,7 +631,7 @@ function Panel({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
           </form>
-        </div>
+        </DialogLayer>
       ) : null}
     </main>
   );

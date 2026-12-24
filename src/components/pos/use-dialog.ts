@@ -99,7 +99,7 @@ export function useDialog<T extends HTMLElement>(onClose: () => void) {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const node = ref.current;
     if (node) {
-      const first = node.querySelector<HTMLElement>("[data-autofocus]") ?? node.querySelector<HTMLElement>(FOCUSABLE);
+      const first = node.querySelector<HTMLElement>("[data-autofocus]");
       if (!node.hasAttribute("tabindex")) node.setAttribute("tabindex", "-1");
       (first ?? node).focus({ preventScroll: true });
     }

@@ -1,3 +1,4 @@
+import { DialogLayer, DialogTheme } from "@/components/pos/dialog-layer";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Accessibility, Globe, RotateCcw, SlidersHorizontal, X } from "lucide-react";
@@ -140,7 +141,8 @@ export function KioskPage() {
   }
 
   return (
-    <main lang={lang} dir={dirOf(lang)} className={`kiosk-board relative flex min-h-0 flex-1 flex-col bg-paper text-ink ${a11y ? "kiosk-a11y" : ""}`} onPointerDown={bump}>
+    <DialogTheme.Provider value={{ lang, dir: dirOf(lang), className: a11y ? "kiosk-a11y" : "" }}>
+      <main lang={lang} dir={dirOf(lang)} className={`kiosk-board relative flex min-h-0 flex-1 flex-col bg-paper text-ink ${a11y ? "kiosk-a11y" : ""}`} onPointerDown={bump}>
       <p className="sr-only" aria-live="polite">{t.cartStatus(cart.reduce((sum, line) => sum + line.qty, 0), price(totals.total))}</p>
       <header className="kiosk-head relative z-40 flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 pe-28">
         <div className="min-w-0 flex-1 basis-40">
@@ -459,6 +461,7 @@ export function KioskPage() {
         }}
       />
     </main>
+    </DialogTheme.Provider>
   );
 }
 
@@ -500,7 +503,7 @@ function MenuCard({ product, lang, t, onPick }: { product: Product; lang: KioskL
 
 function Sheet({ title, closeLabel = "סגירה", onClose, children }: { title: string; closeLabel?: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
+    <DialogLayer>
       <div role="dialog" aria-modal="true" className="kiosk-sheet scroll-pane max-h-full min-h-0 w-full max-w-lg rounded-t-3xl bg-surface p-4 text-ink sm:max-w-xl sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -510,7 +513,7 @@ function Sheet({ title, closeLabel = "סגירה", onClose, children }: { title:
         </div>
         {children}
       </div>
-    </div>
+    </DialogLayer>
   );
 }
 

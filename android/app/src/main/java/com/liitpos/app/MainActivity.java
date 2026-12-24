@@ -223,7 +223,14 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void openExternal(String url) {
-            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))));
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception error) {
+                    // Some registers ship with no store and no browser.
+                    android.widget.Toast.makeText(MainActivity.this, "אין במכשיר חנות או דפדפן שיכולים לפתוח את הקישור.", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @JavascriptInterface

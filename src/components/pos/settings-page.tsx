@@ -5,7 +5,8 @@ import { readActivationIdentity } from "@/lib/pos/native";
 import { PageHeader } from "@/components/pos/shell";
 import { PageSection, SectionNav } from "@/components/pos/section-nav";
 import { LIITPOS_LOGO } from "@/lib/pos/kiosk";
-import { isNativeApp } from "@/lib/pos/native";
+import { isNativeApp, openExternal } from "@/lib/pos/native";
+import { webViewInfo } from "@/lib/pos/boot-watch";
 import { PrinterSettings } from "@/components/pos/printer-settings";
 import { kioskTiming } from "@/lib/pos/kiosk";
 import { compressImage } from "@/lib/pos/image";
@@ -110,6 +111,7 @@ export function SettingsPage() {
         </div>
         <PageSection id="set-device" title="המכשיר הזה">
           <ActivationAbout />
+          <WebViewAbout />
           {isNativeApp() ? null : (
             <p className="text-sm text-pretty text-muted">
               בדפדפן בטאבלט או בטלפון: בתפריט של כרום בוחרים «הוספה למסך הבית», והקופה נפתחת במסך מלא כמו אפליקציה. המכירות נשמרות במכשיר הזה.
@@ -184,6 +186,25 @@ function ActivationAbout() {
         {code || "…"}
       </p>
       <p className="text-sm text-pretty text-muted">באפליקציה הקוד נקבע לפי המכשיר ונשאר אחרי התקנה מחדש או מחיקת נתונים. כשהקופה היא בעלת המכשיר, הקוד נקבע לפי המספר הסידורי ונשאר גם אחרי איפוס יצרן. בדפדפן הוא נשמר במכשיר הזה.</p>
+    </div>
+  );
+}
+
+/** Android only. The display component belongs to the device, so the store updates it, not our installer. */
+function WebViewAbout() {
+  const info = webViewInfo(navigator.userAgent);
+  if (!info) return null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="text-sm text-muted">רכיב התצוגה (WebView)</p>
+      <p className="text-base font-semibold">
+        גרסה <span className="tabular-nums">{info.version}</span>
+        <span className={info.old ? "text-copper" : "text-pine"}>{info.old ? " · ישנה, צריך לעדכן" : " · מתאימה"}</span>
+      </p>
+      <p className="text-sm text-pretty text-muted">הרכיב של אנדרואיד שמציג את הקופה. הוא מתעדכן מחנות Play, והנתונים של הקופה נשארים. אחרי העדכון סוגרים את הקופה ופותחים שוב.</p>
+      <button type="button" onClick={() => openExternal(info.updateUrl)} className={`h-12 rounded-xl px-4 text-sm font-semibold ${info.old ? "bg-pine text-pine-ink" : "bg-paper ring-1 ring-line"}`}>
+        פתיחת העדכון בחנות
+      </button>
     </div>
   );
 }

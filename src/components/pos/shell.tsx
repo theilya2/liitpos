@@ -6,6 +6,7 @@ import { CloudSync, RegisterMark, SyncIndicator } from "@/components/pos/cloud-b
 import { areaForPath, can } from "@/lib/pos/access";
 import { HELD_OUTBOX_KEY, HISTORY_HOLD_KEY, MOVED_TO_KEY, planServerMove } from "@/lib/pos/cloud-origin";
 import { canUseBusiness } from "@/lib/pos/demo";
+import { BOOT_HELP_ID, BOOT_UPDATE_ID, BOOT_WATCH, WEBVIEW_STORE_URL } from "@/lib/pos/boot-watch";
 import { LIITPOS_LOGO } from "@/lib/pos/kiosk";
 import { clearSessionToken, isNativeApp, prepareNative, readSessionToken, readStoredCloudOrigin, writeCloudUrl } from "@/lib/pos/native";
 import { CustomerMirror } from "@/components/pos/customer-mirror";
@@ -91,10 +92,34 @@ function WeekLock() {
 
 function BootScreen() {
   return (
-    <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-paper text-ink">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pine text-2xl font-bold text-pine-ink">₪</div>
+    <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-paper px-6 text-center text-ink">
+      <img src={LIITPOS_LOGO} alt="" width={64} height={64} className="h-16 w-16" />
       <h1 className="text-2xl font-semibold">Liitpos</h1>
-      <p className="text-muted">פותחים את המגירה…</p>
+      <p className="text-muted">טוענים את הקופה…</p>
+      <p id={BOOT_HELP_ID} role="alert" className="max-w-md text-sm text-pretty" suppressHydrationWarning />
+      <a id={BOOT_UPDATE_ID} href={WEBVIEW_STORE_URL} style={{ display: "none" }} className="min-h-12 items-center justify-center rounded-2xl bg-pine px-6 text-base font-semibold text-pine-ink" suppressHydrationWarning>
+        עדכון רכיב התצוגה
+      </a>
+      <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: BOOT_WATCH }} />
+    </main>
+  );
+}
+
+/** Startup threw. Nothing is reset here: the saved sales stay in the device as they were. */
+function BootFailed({ message }: { message: string }) {
+  return (
+    <main className="scroll-pane flex min-h-0 flex-1 flex-col bg-paper text-ink">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-5">
+        <img src={LIITPOS_LOGO} alt="" className="h-14 w-14" />
+        <h1 className="mt-4 text-2xl font-semibold">הקופה לא נפתחה</h1>
+        <p className="mt-2 text-sm text-pretty text-muted">
+          יש תקלה בקריאת הנתונים ששמורים במכשיר. שום דבר לא נמחק. לא מסירים את האפליקציה ולא מנקים את הנתונים שלה, כי זה ימחק מכירות שעוד לא עלו לענן.
+        </p>
+        <p dir="ltr" className="mt-3 rounded-xl bg-key p-3 text-start text-xs break-words">{message}</p>
+        <button type="button" onClick={() => window.location.reload()} className="mt-6 h-12 rounded-2xl bg-pine text-base font-semibold text-pine-ink">
+          ניסיון נוסף
+        </button>
+      </div>
     </main>
   );
 }
@@ -159,6 +184,7 @@ function BottomNav({ role, onLock }: { role: Role; onLock: () => void }) {
 
 export function PosFrame({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [bootError, setBootError] = useState("");
   const receiptToPrint = usePos((state) => state.receiptToPrint);
   const zToPrint = usePos((state) => state.zToPrint);
   const user = usePos(currentUser);
@@ -180,9 +206,14 @@ export function PosFrame({ children }: { children: ReactNode }) {
       } catch {
         // Keep the in-memory catalog if storage is unavailable.
       }
-      ensureReady();
-      commitServerMove();
-      if (live) setReady(true);
+      try {
+        ensureReady();
+        commitServerMove();
+        if (live) setReady(true);
+      } catch (error) {
+        console.error(error);
+        if (live) setBootError(error instanceof Error ? error.message : String(error));
+      }
     })();
     prepareNative();
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -199,7 +230,7 @@ export function PosFrame({ children }: { children: ReactNode }) {
   if (!ready) {
     return (
       <div className="shell-safe">
-        <BootScreen />
+        {bootError ? <BootFailed message={bootError} /> : <BootScreen />}
       </div>
     );
   }

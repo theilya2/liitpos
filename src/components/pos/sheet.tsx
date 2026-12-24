@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useDialog } from "@/components/pos/use-dialog";
@@ -21,8 +22,7 @@ export function Overlay({
   const titleId = useId();
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center"
+    <DialogLayer
       role="presentation"
       onClick={(event) => {
         if (dismissOnBackdrop && event.target === event.currentTarget) onClose();
@@ -44,8 +44,8 @@ export function Overlay({
           </button>
         </div>
         <div className="scroll-pane min-h-0 flex-1 p-4">{children}</div>
-        {footer ? <div className="sheet-footer shrink-0 space-y-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,var(--inset-bottom))]">{footer}</div> : null}
+        {footer ? <div className="sheet-footer shrink-0 space-y-2 border-t border-line bg-surface px-4 py-3">{footer}</div> : null}
       </div>
-    </div>
+    </DialogLayer>
   );
 }

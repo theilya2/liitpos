@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import { useEffect, useMemo, useState } from "react";
 import { pushToast } from "@/components/pos/toasts";
 import { Tile } from "@/components/pos/insight-tile";
@@ -290,8 +291,8 @@ function HappyHourSheet({
   const [start, setStart] = useState("17:00");
   const [end, setEnd] = useState("19:00");
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center"
+    <DialogLayer
+      className="z-50"
       role="dialog"
       aria-modal="true"
       aria-label="שעה שמחה"
@@ -356,6 +357,6 @@ function HappyHourSheet({
           </button>
         </div>
       </div>
-    </div>
+    </DialogLayer>
   );
 }

@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { canSeeStore } from "@/lib/pos/access";
 import { companyLogo, hiddenCornerTaps, holdRatio, KIOSK_EXIT_HOLD_MS } from "@/lib/pos/kiosk";
@@ -117,7 +118,7 @@ export function KioskExitMark({ logo, onUnlocked, quiet = false }: { logo: strin
         style={{ top: "calc(var(--inset-top) + 0.75rem)", right: "calc(var(--inset-right) + 0.75rem)" }}
       />
       {open ? (
-        <div className="fixed inset-0 z-[70] flex items-end justify-center bg-ink/40 sm:items-center">
+        <DialogLayer className="z-[70]">
           <div role="dialog" aria-modal="true" aria-label="קוד מנהל" className="w-full max-w-sm rounded-t-3xl bg-surface p-4 text-ink sm:rounded-3xl">
             <h2 className="text-lg font-semibold">קוד מנהל</h2>
             <p className="mt-1 text-sm text-pretty text-muted">רק קוד מנהל משחרר את נעילת הקיוסק.</p>
@@ -156,7 +157,7 @@ export function KioskExitMark({ logo, onUnlocked, quiet = false }: { logo: strin
               </button>
             </div>
           </div>
-        </div>
+        </DialogLayer>
       ) : null}
     </>
   );

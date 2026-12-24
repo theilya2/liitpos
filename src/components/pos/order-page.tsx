@@ -1,3 +1,4 @@
+import { DialogLayer } from "@/components/pos/dialog-layer";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckCircle2, Clock3, Minus, Plus, ShoppingBag, X } from "lucide-react";
 import { OptionSheet } from "@/components/pos/option-sheet";
@@ -259,7 +260,7 @@ function Panel({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center">
+    <DialogLayer>
       <div
         role="dialog"
         aria-modal="true"
@@ -279,7 +280,7 @@ function Panel({
         </div>
         {children}
       </div>
-    </div>
+    </DialogLayer>
   );
 }
 
