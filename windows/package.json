@@ -1,0 +1,21 @@
+{
+  "name": "liitpos-windows",
+  "productName": "Liitpos",
+  "version": "1.0.1033",
+  "description": "Liitpos register for Windows",
+  "author": "Liitpos",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs",
+    "dist": "electron-builder --win nsis --x64 --publish never --config builder.cjs"
+  },
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

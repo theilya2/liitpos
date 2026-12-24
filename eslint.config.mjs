@@ -15,10 +15,13 @@ export default tseslint.config(
       ".nitro/**",
       "node_modules/**",
       "src/routeTree.gen.ts",
+      "windows/www/**",
+      "windows/node_modules/**",
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ["windows/**/*.cjs"], rules: { "@typescript-eslint/no-require-imports": "off" } },
   {
     files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
     languageOptions: {

@@ -16,3 +16,5 @@ mobile/www
 .android-sdk
 *.keystore
 *.jks
+windows/www
+windows/node_modules

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivationWait } from "@/components/pos/activation-wait";
 import { ClockPanel } from "@/components/pos/clock-panel";
 import { KioskExitMark } from "@/components/pos/kiosk-exit";
+import { LIITPOS_LOGO } from "@/lib/pos/kiosk";
 import { canSeeStore } from "@/lib/pos/access";
 import { canUseBusiness, isDemoMode } from "@/lib/pos/demo";
 import { tapKey } from "@/lib/pos/haptics";
@@ -124,7 +125,7 @@ export function LockScreen() {
         <div className="lock-board">
           <section className="lock-identity">
             <div className="flex items-center gap-3">
-              <span className="lock-logo flex items-center justify-center rounded-2xl bg-pine font-bold text-pine-ink">₪</span>
+              <img src={LIITPOS_LOGO} alt="" className="lock-logo" />
               <div className="min-w-0">
                 <h1 className="text-2xl font-semibold">Liitpos</h1>
                 <p className="truncate text-sm text-muted">{view.kind === "unpaired" ? "ממתינים לחיבור" : view.kind === "loading" ? "טוענים את העסק…" : "החיבור לעסק נכשל"}</p>
@@ -142,7 +143,7 @@ export function LockScreen() {
             ) : null}
           </section>
         </div>
-        <KioskExitMark logo={null} onUnlocked={() => setKioskLock(false)} />
+        <KioskExitMark quiet logo={null} onUnlocked={() => setKioskLock(false)} />
       </main>
     );
   }
@@ -162,7 +163,7 @@ export function LockScreen() {
             {logo ? (
               <img src={logo} alt="" className="lock-logo rounded-2xl object-cover" />
             ) : (
-              <span className="lock-logo flex items-center justify-center rounded-2xl bg-pine font-bold text-pine-ink">₪</span>
+              <img src={LIITPOS_LOGO} alt="" className="lock-logo" />
             )}
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold">Liitpos</h1>
@@ -251,7 +252,7 @@ export function LockScreen() {
         </>
         )}
       </div>
-      <KioskExitMark logo={logo || null} onUnlocked={() => setKioskLock(false)} />
+      <KioskExitMark quiet logo={logo || null} onUnlocked={() => setKioskLock(false)} />
     </main>
   );
 }

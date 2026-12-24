@@ -6,6 +6,7 @@ import { CloudSync, RegisterMark, SyncIndicator } from "@/components/pos/cloud-b
 import { areaForPath, can } from "@/lib/pos/access";
 import { HELD_OUTBOX_KEY, HISTORY_HOLD_KEY, MOVED_TO_KEY, planServerMove } from "@/lib/pos/cloud-origin";
 import { canUseBusiness } from "@/lib/pos/demo";
+import { LIITPOS_LOGO } from "@/lib/pos/kiosk";
 import { clearSessionToken, isNativeApp, prepareNative, readSessionToken, readStoredCloudOrigin, writeCloudUrl } from "@/lib/pos/native";
 import { CustomerMirror } from "@/components/pos/customer-mirror";
 import { LockScreen } from "@/components/pos/lock-screen";
@@ -75,7 +76,7 @@ function WeekLock() {
   return (
     <main className="scroll-pane flex min-h-0 flex-1 flex-col bg-paper text-ink">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-5">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-copper text-lg font-bold text-pine-ink">₪</span>
+        <img src={LIITPOS_LOGO} alt="" className="h-14 w-14" />
         <h1 className="mt-4 text-2xl font-semibold">הקופה נעולה</h1>
         <p className="mt-2 text-sm text-pretty text-muted">
           עבר שבוע בלי חיבור לענן. המכירות שנשמרו במכשיר לא נמחקו, אבל אי אפשר למכור עד שהבעלים משחרר את הנעילה והקופה מתחברת שוב לרשת.

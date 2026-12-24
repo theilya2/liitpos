@@ -4,6 +4,7 @@ import { isDemoMode } from "@/lib/pos/demo";
 import { readActivationIdentity } from "@/lib/pos/native";
 import { PageHeader } from "@/components/pos/shell";
 import { PageSection, SectionNav } from "@/components/pos/section-nav";
+import { LIITPOS_LOGO } from "@/lib/pos/kiosk";
 import { isNativeApp } from "@/lib/pos/native";
 import { PrinterSettings } from "@/components/pos/printer-settings";
 import { kioskTiming } from "@/lib/pos/kiosk";
@@ -33,7 +34,7 @@ export function SettingsPage() {
             {settings.logo ? (
               <img src={settings.logo} alt="" className="h-16 w-16 rounded-2xl object-cover" />
             ) : (
-              <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-pine text-lg font-bold text-pine-ink">₪</span>
+              <img src={LIITPOS_LOGO} alt="" className="h-16 w-16" />
             )}
             <div>
               <p className="text-sm font-medium">לוגו</p>

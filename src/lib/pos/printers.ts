@@ -270,12 +270,12 @@ export function failureText(printer: Pick<PrinterConfig, "label" | "kind" | "hos
   const name = `"${printer.label}"`;
   if (printer.kind === "network") {
     const where = printer.port === DEFAULT_NET_PORT ? printer.host : `${printer.host}:${printer.port}`;
-    if (reason === "browser") return `מדפסת ${name} היא מדפסת רשת, והיא עובדת רק באפליקציית האנדרואיד.`;
+    if (reason === "browser") return `מדפסת ${name} היא מדפסת רשת, והיא עובדת רק באפליקציה של Liitpos.`;
     if (reason === "refused") return `מדפסת ${name} דחתה את החיבור בכתובת ${where}. בודקים את הפורט (בדרך כלל 9100).`;
     if (reason === "timeout" || reason === "offline") return `מדפסת ${name} לא עונה בכתובת ${where}. בודקים שהיא דולקת ומחוברת לאותה רשת.`;
     return `ההדפסה למדפסת ${name} בכתובת ${where} נכשלה.`;
   }
-  if (reason === "browser") return `מדפסת ${name} מחוברת ב-USB, והיא עובדת רק באפליקציית האנדרואיד.`;
+  if (reason === "browser") return `מדפסת ${name} מחוברת ב-USB, והיא עובדת רק באפליקציה של Liitpos.`;
   if (reason === "no-printer") return `לא נמצאה מדפסת USB${printer.usbName ? ` בשם ${printer.usbName}` : ""} עבור ${name}. בודקים את הכבל.`;
   if (reason === "no-permission") return `למדפסת ${name} אין עדיין הרשאת USB. מאשרים אותה בהגדרות המדפסות.`;
   return `ההדפסה למדפסת ${name} נכשלה. בודקים שהיא דולקת ויש בה נייר.`;

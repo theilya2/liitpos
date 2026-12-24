@@ -56,6 +56,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
 
   return (
     <main className="page-enter mx-auto flex min-h-full w-full max-w-md flex-col px-4 py-8">
+      <img src="/favicon.svg" alt="Liitpos" className="mb-4 h-16 w-16" />
       <h1 className="text-2xl font-semibold">לוח בקרה</h1>
       <p className="mt-2 text-sm text-muted">כניסה לבעלים בלבד. אין הרשמה, ואין קישור לכאן מתוך הקופה.</p>
       <form
@@ -497,7 +498,7 @@ function Panel({ onLogout }: { onLogout: () => void }) {
               {businessDraft.logo ? (
                 <img src={businessDraft.logo} alt="" className="h-14 w-14 rounded-xl object-cover" />
               ) : (
-                <img src="/favicon.svg" alt="" className="h-14 w-14 rounded-xl" />
+                <img src="/favicon.svg" alt="" className="h-14 w-14" />
               )}
               <div>
                 <p className="text-sm text-muted">לוגו לכניסה, למסך המכירה ולפינת הקיוסק. בלי לוגו מוצג הסמל של Liitpos.</p>

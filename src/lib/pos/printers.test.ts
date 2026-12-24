@@ -196,7 +196,7 @@ test("failure messages name the printer and what to check", () => {
   const net = printer({ label: "מטבח", kind: "network", host: "192.168.1.50" });
   assert.match(failureText(net, "timeout"), /מטבח.*לא עונה.*192\.168\.1\.50/);
   assert.match(failureText(net, "refused"), /9100/);
-  assert.match(failureText(net, "browser"), /אנדרואיד/);
+  assert.match(failureText(net, "browser"), /באפליקציה של Liitpos/);
   assert.match(failureText(printer({ usbName: "TM-T20" }), "no-printer"), /TM-T20/);
   assert.match(failureText(printer(), "no-permission"), /הרשאת USB/);
 });

@@ -24,6 +24,7 @@
     "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
     "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
     "android:apk": "npm run android:release",
+    "build:windows": "node scripts/build-windows.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },

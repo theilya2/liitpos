@@ -33,7 +33,7 @@ export function isActivationSource(value: string): value is ActivationSource {
 
 export function activationSourceLabel(source: ActivationSource): string {
   if (source === "serial") return "מספר סידורי";
-  if (source === "android") return "מזהה אנדרואיד";
+  if (source === "android") return "מזהה מכשיר";
   return "מזהה שמור";
 }
 

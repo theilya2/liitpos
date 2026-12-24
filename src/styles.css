@@ -884,6 +884,13 @@
   }
 }
 
+/* Wide screens center the board, so it does not need room for the corner button. */
+@media (min-width: 64rem) and (min-height: 40.0625rem) {
+  .lock-screen {
+    padding-top: 0.6rem;
+  }
+}
+
 /* 1024×600 registers are wide but short. Keep the lock beside the keypad
    and stop the wide-screen key size from clipping the bottom row. */
 @media (orientation: landscape) and (max-height: 40rem) {

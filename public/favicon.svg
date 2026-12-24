@@ -1,11 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Liitpos">
-  <rect width="32" height="32" rx="7" fill="#0E6B56"/>
-  <g fill="#F3EEE6">
-    <rect x="6" y="6" width="4" height="20"/>
-    <rect x="6" y="6" width="12" height="4"/>
-    <rect x="14" y="6" width="4" height="8"/>
-    <rect x="22" y="6" width="4" height="20"/>
-    <rect x="14" y="22" width="12" height="4"/>
-    <rect x="14" y="18" width="4" height="8"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Liitpos">
+  <rect width="512" height="512" rx="116" fill="#5B35F5"/>
+  <path fill="#fff" d="M96 386V124A28 28 0 0 1 124 96H264A28 28 0 0 1 292 124V232H220V168H168V386L150 418L132 386L114 418Z"/>
+  <path fill="#FFD23F" d="M416 124V388A28 28 0 0 1 388 416H248A28 28 0 0 1 220 388V280H292V344H344V124A28 28 0 0 1 372 96H388A28 28 0 0 1 416 124Z"/>
 </svg>

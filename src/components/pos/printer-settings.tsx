@@ -212,7 +212,7 @@ export function PrinterSettings() {
         </button>
         {native ? null : (
           <p className="text-sm text-muted">
-            בדפדפן הקבלות נפתחות בחלון ההדפסה של המערכת. מדפסות USB ורשת עובדות באפליקציית האנדרואיד.
+            בדפדפן הקבלות נפתחות בחלון ההדפסה של המערכת. מדפסות USB ורשת עובדות באפליקציה של Liitpos.
           </p>
         )}
       </div>
@@ -412,7 +412,7 @@ function PrinterEditor({
                 </ul>
               )
             ) : (
-              <p className="text-sm text-muted">מדפסת USB עובדת באפליקציית האנדרואיד.</p>
+              <p className="text-sm text-muted">מדפסת USB עובדת באפליקציה של Liitpos.</p>
             )}
           </div>
         ) : (
@@ -451,7 +451,7 @@ function PrinterEditor({
             <p className="text-sm text-muted">
               המדפסת והקופות צריכות להיות באותה רשת. ברוב המדפסות מחזיקים את כפתור FEED בזמן ההדלקה, ונדפס דף עם הכתובת. כדאי לקבוע לה כתובת קבועה בנתב.
             </p>
-            {netAvailable ? null : <p className="text-sm text-copper">מדפסת רשת עובדת רק באפליקציית האנדרואיד. בדפדפן אי אפשר להדפיס אליה.</p>}
+            {netAvailable ? null : <p className="text-sm text-copper">מדפסת רשת עובדת רק באפליקציה של Liitpos. בדפדפן אי אפשר להדפיס אליה.</p>}
           </div>
         )}
 

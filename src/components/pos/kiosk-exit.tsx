@@ -7,11 +7,12 @@ const RING_R = 28;
 const RING_LEN = 2 * Math.PI * RING_R;
 
 /**
- * Corner logo on the kiosk and the lock screen.
+ * Corner logo on the kiosk. On the lock screen it is `quiet`: the logo already shows there,
+ * so the corner stays empty until it is held.
  * A five-second press, or five taps in the opposite corner, asks for the manager PIN.
  * Lock Task does not deliver the Home button, so this is the way out.
  */
-export function KioskExitMark({ logo, onUnlocked }: { logo: string | null; onUnlocked: () => void }) {
+export function KioskExitMark({ logo, onUnlocked, quiet = false }: { logo: string | null; onUnlocked: () => void; quiet?: boolean }) {
   const staff = usePos((state) => state.staff);
   const activeStoreId = usePos((state) => state.activeStoreId);
   const [progress, setProgress] = useState(0);
@@ -79,15 +80,15 @@ export function KioskExitMark({ logo, onUnlocked }: { logo: string | null; onUnl
       <button
         type="button"
         data-kiosk-logo
-        aria-label="לוגו"
+        aria-label={quiet ? "יציאה מנעילת קיוסק" : "לוגו"}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={beginHold}
         onPointerUp={stopHold}
         onPointerCancel={stopHold}
-        className="fixed z-50 flex h-16 w-16 items-center justify-center rounded-2xl bg-surface shadow-sm ring-1 ring-line"
+        className={`fixed z-50 flex h-16 w-16 items-center justify-center rounded-2xl ${quiet ? "" : "bg-surface shadow-sm ring-1 ring-line"}`}
         style={{ top: "calc(var(--inset-top) + 0.75rem)", left: "calc(var(--inset-left) + 0.75rem)", touchAction: "none" }}
       >
-        <img src={src} alt="" className="h-12 w-12 rounded-xl object-cover" />
+        {quiet ? null : <img src={src} alt="" className="h-12 w-12 rounded-xl object-cover" />}
         {progress > 0 ? (
           <svg viewBox="0 0 64 64" aria-hidden className="pointer-events-none absolute inset-0 text-pine">
             <circle cx="32" cy="32" r={RING_R} fill="none" stroke="currentColor" strokeWidth="3" opacity="0.2" />
